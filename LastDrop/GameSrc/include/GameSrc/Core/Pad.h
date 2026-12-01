@@ -9,17 +9,17 @@
 #include "GameLib/Input/JoystickDevice.h"
 #include "GameLib/Input/Mouse.h"
 
-// ────────────────────────────────────────────────
-// Pad：GameLib の Input システムをこのゲーム用に組み立てるクラス
-//
-// ゲームコードは
-//   InputRun() / InputFire()
-// のようなショートカット（このファイルの下）で呼べる。内部では Input クラスと InputBuilder を使っている
-//
-// デバイス名・ボタン名・ワーク名などの文字列は GameLib::Input::InputBuilder
-// （GameLib/src/Input/InputBuilder.cpp）が一元管理しており、
-// Pad はキーコードと列挙型（WorkId / DeviceKind 等）だけを扱う
-// ────────────────────────────────────────────────
+///<summary>
+/// Pad：GameLib の Input システムをこのゲーム用に組み立てるクラス
+///
+/// ゲームコードは
+///   InputRun() / InputFire()
+/// のようなショートカット（このファイルの下）で呼べる。内部では Input クラスと InputBuilder を使っている
+///
+/// デバイス名・ボタン名・ワーク名などの文字列は GameLib::Input::InputBuilder
+/// （GameLib/src/Input/InputBuilder.cpp）が一元管理しており、
+/// Pad はキーコードと列挙型（WorkId / DeviceKind 等）だけを扱う
+///</summary>
 class Pad
 {
 public:
@@ -29,18 +29,18 @@ public:
 
     void update();	// 1回の描画につき1回、入力を読む（SceneManager が、シーンの beginFrame の前に呼ぶ）
 
-    // ─────────────────────────────────────────
-    // 操作（WorkId）の読み方。ショートカットが使う
-    // ─────────────────────────────────────────
+    ///<summary>
+    /// 操作（WorkId）の読み方。ショートカットが使う
+    ///</summary>
     bool isOn(GameLib::Input::WorkId work, int playerId) const;						// 押されている間ずっと
     bool isTriggered(GameLib::Input::WorkId work, int playerId) const;				// 押した瞬間だけ
     AxisStatus getAxisWorkState(GameLib::Input::WorkId work, int playerId) const;	// 軸ワークの今フレームの量
     const std::vector<GameLib::Input::BindingRecord>& bindings(int playerId) const;	// 今の割り当て（設定画面の操作の一覧が、どのキーかを見せるのに使う。キーの名前は GameLib::Input::BindingDisplayName）
 
-    // ─────────────────────────────────────────
-    // キーコンフィグ：ワークへのボタン追加・削除
-    // 例: addKeyboardBindingToWork(WorkId::Jump, ' ', 0)
-    // ─────────────────────────────────────────
+    ///<summary>
+    /// キーコンフィグ：ワークへのボタン追加・削除
+    /// 例: addKeyboardBindingToWork(WorkId::Jump, ' ', 0)
+    ///</summary>
     void addKeyboardBindingToWork(GameLib::Input::WorkId work, char asciiKey, int playerId);
     void addMouseBindingToWork(GameLib::Input::WorkId work, GameLib::Input::Mouse::Button button, int playerId);
     void addJoystickBindingToWork(GameLib::Input::WorkId work, int buttonCode, int playerId);
@@ -71,20 +71,20 @@ private:
     static Pad* mInstance;
 };
 
-// ────────────────────────────────────────────────
-// ゲームコード向けショートカット（アクション名＝関数名）
-//
-// 文字列も enum も書かずに InputRun() のように入力を問い合わせる
-// ゲームロジック側は「何の操作か」だけを書けばよく、
-// デバイス・ワーク名・状態種別は一切意識しなくてよい
-//
-// 状態の意味は操作の性質に合わせて固定している：
-//   移動系（Up/Down/Left/Right） … 押されている間ずっと true
-//   Fire                         … 押した瞬間だけ true（トリガー）
-//
-// 内部では Pad::instance() に操作の番号（WorkId）を渡しているだけなので、
-// 割り当て変更やデバイス追加の影響はここには波及しない
-// ────────────────────────────────────────────────
+///<summary>
+/// ゲームコード向けショートカット（アクション名＝関数名）
+///
+/// 文字列も enum も書かずに InputRun() のように入力を問い合わせる
+/// ゲームロジック側は「何の操作か」だけを書けばよく、
+/// デバイス・ワーク名・状態種別は一切意識しなくてよい
+///
+/// 状態の意味は操作の性質に合わせて固定している：
+///   移動系（Up/Down/Left/Right） … 押されている間ずっと true
+///   Fire                         … 押した瞬間だけ true（トリガー）
+///
+/// 内部では Pad::instance() に操作の番号（WorkId）を渡しているだけなので、
+/// 割り当て変更やデバイス追加の影響はここには波及しない
+///</summary>
 bool InputUp   (int playerId = 0);
 bool InputDown (int playerId = 0);
 bool InputLeft (int playerId = 0);

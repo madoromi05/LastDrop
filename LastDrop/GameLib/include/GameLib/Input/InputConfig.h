@@ -2,20 +2,20 @@
 #include <vector>
 #include "InputEnums.h"
 
-// ────────────────────────────────────────────────
-// InputConfig：バインド表（BindingRecord の集合）の「唯一の正」
-//
-// ・デフォルト割当の保持（loadDefaults）
-// ・実行時の付け替え（add / remove / rebind）… キーコンフィグの土台
-// ・ファイルへの保存／読込（save / load）
-//
-// 実行時の入力状態そのもの（Free/Press/…）は持たない
-// 「どのキーが何に割り当たっているか」という設定だけを扱う
-// 設定を実際の Input に反映するのは InputBuilder::Bind の役目
-//
-// 保存形式は PseudoXml（人が読める）。ディスク I/O は std::fstream で行い、
-// GameLib::FileIO を通さない（設定ファイル欠如で Halt しないようにするため）
-// ────────────────────────────────────────────────
+///<summary>
+/// InputConfig：バインド表（BindingRecord の集合）の「唯一の正」
+///
+/// ・デフォルト割当の保持（loadDefaults）
+/// ・実行時の付け替え（add / remove / rebind）… キーコンフィグの土台
+/// ・ファイルへの保存／読込（save / load）
+///
+/// 実行時の入力状態そのもの（Free/Press/…）は持たない
+/// 「どのキーが何に割り当たっているか」という設定だけを扱う
+/// 設定を実際の Input に反映するのは InputBuilder::Bind の役目
+///
+/// 保存形式は PseudoXml（人が読める）。ディスク I/O は std::fstream で行い、
+/// GameLib::FileIO を通さない（設定ファイル欠如で Halt しないようにするため）
+///</summary>
 namespace GameLib {
 namespace Input {
 

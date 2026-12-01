@@ -797,6 +797,7 @@
     <ClInclude Include="GameSrc\include\GameSrc\Component\CharacterColliderComponent.h" />
     <ClInclude Include="GameSrc\include\GameSrc\Component\BoxColliderComponent.h" />
     <ClInclude Include="Framework.h" />
+    <ClInclude Include="ExeResource.h" />
     <ClInclude Include="GameLib\include\GameLib\Base\Array.h" />
     <ClInclude Include="GameLib\include\GameLib\Base\AutoPtr.h" />
     <ClInclude Include="GameLib\include\GameLib\Base\Compressor.h" />
@@ -1285,6 +1286,8 @@
   </ItemGroup>
   <!-- ==================== リソース ==================== -->
   <ItemGroup>
+    <ResourceCompile Include="ExeResource.rc" />
+    <Image Include="cursor.cur" />
     <Image Include="Resource\UI\font.tga" />
     <None Include="Resource\Shader\Common.hlsli" />
     <None Include="Resource\Shader\Present.hlsl" />

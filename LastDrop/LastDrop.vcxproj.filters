@@ -3046,6 +3046,9 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="ExeResource.h" />
+    <ResourceCompile Include="ExeResource.rc" />
+    <Image Include="cursor.cur" />
     <Image Include="Resource\UI\font.tga" />
     <None Include="Resource\Shader\Common.hlsli" />
     <None Include="Resource\Shader\Present.hlsl" />

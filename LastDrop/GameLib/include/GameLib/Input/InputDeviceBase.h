@@ -6,13 +6,13 @@
 #include "InputDef.h"
 #include "InputFormatBase.h"
 
-// ────────────────────────────────────────────────
-// デバイス層：インターフェース
-//
-// IInputDeviceBase は型消去のためのインターフェース
-// InputDeviceCentor が shared_ptr<IInputDeviceBase> で全デバイスを
-// 同じコンテナに入れるために必要
-// ────────────────────────────────────────────────
+///<summary>
+/// デバイス層：インターフェース
+///
+/// IInputDeviceBase は型消去のためのインターフェース
+/// InputDeviceCentor が shared_ptr&lt;IInputDeviceBase&gt; で全デバイスを
+/// 同じコンテナに入れるために必要
+///</summary>
 class IInputDeviceBase
 {
 public:
@@ -35,32 +35,32 @@ public:
 };
 
 
-// ────────────────────────────────────────────────
-// デバイス層：テンプレート実装
-//
-// KeyCodeType = このデバイスが使うキーコードの型
-//
-// 複数の Format を持てる
-// 例: キーボードデバイスに「通常キーフォーマット」「ファンクションキーフォーマット」を
-//     両方登録するといった拡張が可能
-// ────────────────────────────────────────────────
+///<summary>
+/// デバイス層：テンプレート実装
+///
+/// KeyCodeType = このデバイスが使うキーコードの型
+///
+/// 複数の Format を持てる
+/// 例: キーボードデバイスに「通常キーフォーマット」「ファンクションキーフォーマット」を
+///     両方登録するといった拡張が可能
+///</summary>
 template<typename KeyCodeType>
 class InputDeviceBase : public IInputDeviceBase
 {
 public:
-    // ─────────────────────────────────────────
-    // 毎フレームの更新
-    //
-    // 各フォーマットの各ボタンについて
-    // 「前フレームの状態」と「今フレームの物理押下フラグ」から
-    // Free / Press / Hold / Release を決定してキャッシュする
-    //
-    // ビットフラグ遷移表:
-    //   前がFree  + 今押下 → Free クリア, Press セット, Hold セット
-    //   前がHold  + 今押下 → Press クリア, Hold セット（継続）
-    //   前がHold  + 今解放 → Hold クリア, Release セット, Free セット
-    //   前がRelease + 今解放 → Release クリア, Free セット
-    // ─────────────────────────────────────────
+    ///<summary>
+    /// 毎フレームの更新
+    ///
+    /// 各フォーマットの各ボタンについて
+    /// 「前フレームの状態」と「今フレームの物理押下フラグ」から
+    /// Free / Press / Hold / Release を決定してキャッシュする
+    ///
+    /// ビットフラグ遷移表:
+    ///   前がFree  + 今押下 → Free・Release クリア, Press セット, Hold セット
+    ///   前がHold  + 今押下 → Press クリア, Hold セット（継続）
+    ///   前がHold  + 今解放 → Press・Hold クリア, Release セット, Free セット
+    ///   前がRelease + 今解放 → Release クリア, Free セット
+    ///</summary>
     void Update() override final
     {
         // ボタン更新
@@ -80,7 +80,7 @@ public:
                     {
                         result &= ~KeyStatus::Press;	// 前フレームも押していた → Press を落として Hold を維持
                     }
-                    result &= ~KeyStatus::Free;
+                    result &= ~(KeyStatus::Free | KeyStatus::Release);	// 離したのが 1 フレームだけでも、Release を残さない
                     result |= KeyStatus::Hold;
                 }
                 else
@@ -94,7 +94,7 @@ public:
                     {
                         result &= ~KeyStatus::Release;	// 前フレームも離していた → Release を落として Free を維持
                     }
-                    result &= ~KeyStatus::Hold;
+                    result &= ~(KeyStatus::Press | KeyStatus::Hold);	// 押したのが 1 フレームだけでも、Press を残さない（残ると、次に押すまで押しっぱなしに見える）
                     result |= KeyStatus::Free;
                 }
                 m_umButtonToResult[button.first] = result;
@@ -153,10 +153,10 @@ public:
         return m_umAxisToResult;
     }
 
-    // ─────────────────────────────────────────
-    // フォーマットの登録
-    // FormatType = InputButtonFormatBase<KeyCodeType> の派生クラス
-    // ─────────────────────────────────────────
+    ///<summary>
+    /// フォーマットの登録
+    /// FormatType = InputButtonFormatBase&lt;KeyCodeType&gt; の派生クラス
+    ///</summary>
     template<typename FormatType>
     std::shared_ptr<FormatType> AddInputButtonFormat(std::string_view a_formatName)
     {

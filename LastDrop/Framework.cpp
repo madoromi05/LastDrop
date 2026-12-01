@@ -14,6 +14,7 @@
 #include "GameLib/DebugUi/DebugUi.h"
 
 #include "Framework.h"
+#include "ExeResource.h"
 
 #include <windows.h>
 #include <cstdio>
@@ -313,7 +314,7 @@ void WindowCreator::configure( Configuration* config ){
 	config->setWidth( f.width() );
 	config->setHeight( f.height() );
 	config->setTitle( "LAST DROP" );
-	config->setCursorFile( "Resource/UI/cursor.cur" ); //黒い細い矢印に白い縁（tools/texgen/cursor_gen.py）
+	config->setCursorResource( IDC_GAME_CURSOR ); //黒い細い矢印に白い縁
 	config->enableFullScreen( true );  //メインモニターをフルスクリーンで起動
 	config->forbidFullScreen( false ); //alt+enterでボーダーレスのフルスクリーンへ切り替えられる
 }

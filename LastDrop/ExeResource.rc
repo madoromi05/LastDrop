@@ -1,0 +1,7 @@
+#pragma code_page(65001)	// このファイルは UTF-8
+
+// exe に埋め込む物の一覧。番号は ExeResource.h
+// 置くのは、窓を作るときに Windows が読む物だけ。ゲームの素材は Resource/ に置き、FileIO で読む
+#include "ExeResource.h"
+
+IDC_GAME_CURSOR CURSOR "cursor.cur"	// 黒い細い矢印に白い縁。32・48・64 画素が入っていて、Windows が拡大率で選ぶ

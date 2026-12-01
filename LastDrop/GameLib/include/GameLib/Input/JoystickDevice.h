@@ -4,11 +4,11 @@
 #include "Joystick.h"
 using namespace GameLib::Input;
 
-// ────────────────────────────────────────────────
-// ジョイスティックボタン用フォーマット
-//
-// コンストラクタでプレイヤー番号（ジョイスティック番号）を受け取る
-// ────────────────────────────────────────────────
+///<summary>
+/// ジョイスティックボタン用フォーマット
+///
+/// コンストラクタでプレイヤー番号（ジョイスティック番号）を受け取る
+///</summary>
 class JoystickButtonFormat : public InputButtonFormatBase<int>
 {
 public:
@@ -26,13 +26,13 @@ private:
     int m_playerId;
 };
 
-// ────────────────────────────────────────────────
-// ジョイスティック軸用フォーマット
-//
-// a_keyCode = アナログスティックの「スティック番号」
-//   0 → analog(0) を width, analog(1) を height（左スティック）
-//   1 → analog(2) を width, analog(3) を height（右スティック）
-// ────────────────────────────────────────────────
+///<summary>
+/// ジョイスティック軸用フォーマット
+///
+/// a_keyCode = アナログスティックの「スティック番号」
+///   0 → analog(0) を width, analog(1) を height（左スティック）
+///   1 → analog(2) を width, analog(3) を height（右スティック）
+///</summary>
 class JoystickAxisFormat : public InputAxisFormatBase<int>
 {
 public:
@@ -56,9 +56,9 @@ private:
     int m_playerId;
 };
 
-// ────────────────────────────────────────────────
-// ジョイスティックデバイス
-// ────────────────────────────────────────────────
+///<summary>
+/// ジョイスティックデバイス
+///</summary>
 class JoystickDevice : public InputDeviceBase<int>
 {
     // 特に追加実装なし

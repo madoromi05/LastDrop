@@ -13,9 +13,9 @@ void Pad::create() { ASSERT(!mInstance); mInstance = NEW Pad(); }
 void Pad::destroy() { ASSERT(mInstance);  SAFE_DELETE(mInstance); }
 Pad* Pad::instance() { return mInstance; }
 
-// ────────────────────────────────────────────────
-// コンストラクタ：builder を生成し、設定を読み込んで Input に反映する
-// ────────────────────────────────────────────────
+///<summary>
+/// コンストラクタ：builder を生成し、設定を読み込んで Input に反映する
+///</summary>
 Pad::Pad()
 {
     for (int i = 0; i < MAX_PLAYERS; ++i)
@@ -63,9 +63,9 @@ void Pad::applyConfig(int playerId)
     }
 }
 
-// ────────────────────────────────────────────────
-// 毎フレーム更新
-// ────────────────────────────────────────────────
+///<summary>
+/// 毎フレーム更新
+///</summary>
 void Pad::update()
 {
     for (int i = 0; i < MAX_PLAYERS; ++i)
@@ -86,9 +86,9 @@ void Pad::update()
 #endif
 }
 
-// ────────────────────────────────────────────────
-// 操作（WorkId）の読み方
-// ────────────────────────────────────────────────
+///<summary>
+/// 操作（WorkId）の読み方
+///</summary>
 bool Pad::isOn(WorkId work, int playerId) const
 {
     return IsWorkPress(m_inputs[playerId], work) || IsWorkHold(m_inputs[playerId], work);
@@ -102,12 +102,12 @@ bool Pad::isTriggered(WorkId work, int playerId) const
 AxisStatus Pad::getAxisWorkState(WorkId work, int playerId) const { return GetAxisWorkState(m_inputs[playerId], work); }
 const std::vector<BindingRecord>& Pad::bindings(int playerId) const { return m_configs[playerId].records(); }
 
-// ────────────────────────────────────────────────
-// キーコンフィグ
-//
-// 設定（m_configs）を書き換え → Input へ反映 → ファイルへ保存、を1か所に集約
-// UI 側は「どの操作にどのキー」を渡すだけでよく、保存や反映は意識しなくてよい
-// ────────────────────────────────────────────────
+///<summary>
+/// キーコンフィグ
+///
+/// 設定（m_configs）を書き換え → Input へ反映 → ファイルへ保存、を1か所に集約
+/// UI 側は「どの操作にどのキー」を渡すだけでよく、保存や反映は意識しなくてよい
+///</summary>
 void Pad::addKeyboardBindingToWork(WorkId work, char asciiKey, int playerId)
 {
     BindingRecord record{ CollectorId::InGame, work, DeviceKind::Keyboard, asciiKey };
@@ -156,10 +156,10 @@ void Pad::removeJoystickBindingFromWork(WorkId work, int buttonCode, int playerI
     m_configs[playerId].save(InputConfigFilePath(playerId));
 }
 
-// ────────────────────────────────────────────────
-// ゲームコード向けショートカット（アクション名＝関数名）
-//   移動系は「押されている間」、Fire は「押した瞬間」を返す
-// ────────────────────────────────────────────────
+///<summary>
+/// ゲームコード向けショートカット（アクション名＝関数名）
+///   移動系は「押されている間」、Fire は「押した瞬間」を返す
+///</summary>
 bool InputUp   (int playerId) { return Pad::instance()->isOn(WorkId::Up, playerId); }
 bool InputDown (int playerId) { return Pad::instance()->isOn(WorkId::Down, playerId); }
 bool InputLeft (int playerId) { return Pad::instance()->isOn(WorkId::Left, playerId); }

@@ -4,11 +4,11 @@
 #include "Keyboard.h"
 using namespace GameLib::Input;
 
-// ────────────────────────────────────────────────
-// キーボード用フォーマット
-//
-// KeyCodeType = int（GameLib の isOn/isTriggered の引数）
-// ────────────────────────────────────────────────
+///<summary>
+/// キーボード用フォーマット
+///
+/// KeyCodeType = int（GameLib の isOn/isTriggered の引数）
+///</summary>
 class KeyboardButtonFormat : public InputButtonFormatBase<int>
 {
 public:
@@ -19,9 +19,9 @@ public:
     }
 };
 
-// ────────────────────────────────────────────────
-// キーボードデバイス
-// ────────────────────────────────────────────────
+///<summary>
+/// キーボードデバイス
+///</summary>
 class KeyboardDevice : public InputDeviceBase<int>
 {
     // 特に追加実装なし。AddInputButtonFormat<KeyboardButtonFormat>() で使う

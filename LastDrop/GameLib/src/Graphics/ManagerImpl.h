@@ -1356,7 +1356,7 @@ public:
 		}
 	}
 	void reloadIfSourceChanged( Shader::Impl* o ){
-		// ファイルの時刻を見るのは数フレームに1回にする（毎回 OS に問い合わせると、描画1回に何度も呼ぶとき重い）
+		// ファイルの時刻を見るのは数フレームに1回にする
 		const unsigned kCheckIntervalFrames = 30;
 		if ( mFrameId - o->mLastCheckFrame < kCheckIntervalFrames ){
 			return;

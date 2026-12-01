@@ -10,11 +10,11 @@
 using namespace GameLib;
 using namespace GameLib::Input;
 
-// ────────────────────────────────────────────────
-// レコードの同一判定（collector/work/device/code の完全一致）
-// コード変更などを反映させるためにある
-// ローカルに保存させている
-// ────────────────────────────────────────────────
+///<summary>
+/// レコードの同一判定（collector/work/device/code の完全一致）
+/// コード変更などを反映させるためにある
+/// ローカルに保存させている
+///</summary>
 namespace
 {
     bool SameBinding(const BindingRecord& a, const BindingRecord& b)
@@ -132,17 +132,19 @@ void InputConfig::addMissingWorks(const BindingRecord* a_defaults, int a_count)
     }
 }
 
-// ────────────────────────────────────────────────
-// 保存：PseudoXml でテキスト化し、std::ofstream で書き出す
-//
-//   <InputConfig version="1">
-//     <Binding collector="0" work="0" device="0" code="119"/>
-//     ...
-//   </InputConfig>
-//
-// PseudoXml のテキストの一番外（doc.root）は名前を書かない入れ物なので、その子に InputConfig の要素を作る
-// （GameSettings の settings.xml と同じ形）。一番外に名前を付けても書き出されず、読むときにも名前は無い
-// ────────────────────────────────────────────────
+///<summary>
+/// 保存：PseudoXml でテキスト化し、std::ofstream で書き出す
+///
+/// <![CDATA[
+///   <InputConfig version="1">
+///     <Binding collector="0" work="0" device="0" code="119"/>
+///     ...
+///   </InputConfig>
+/// ]]>
+///
+/// PseudoXml のテキストの一番外（doc.root）は名前を書かない入れ物なので、その子に InputConfig の要素を作る
+/// （GameSettings の settings.xml と同じ形）。一番外に名前を付けても書き出されず、読むときにも名前は無い
+///</summary>
 bool InputConfig::save(const char* a_path) const
 {
     PseudoXml::Document doc = PseudoXml::Document::create();
@@ -175,12 +177,12 @@ bool InputConfig::save(const char* a_path) const
     return static_cast<bool>(ofs);
 }
 
-// ────────────────────────────────────────────────
-// 読込：ファイルを std::ifstream で読み、PseudoXml で解析する
-// ファイルが無い／壊れている／InputConfig の要素が無い場合は false を返す（呼び側で loadDefaults にフォールバック）
-// 一番外の入れ物の子から InputConfig の要素を探す（save と同じ形）。読めない行（属性が欠けている・知らない番号）は飛ばす
-// version は今 1 だけなので、読むが比べない（形を変えたときに、ここで読み分ける）
-// ────────────────────────────────────────────────
+///<summary>
+/// 読込：ファイルを std::ifstream で読み、PseudoXml で解析する
+/// ファイルが無い／壊れている／InputConfig の要素が無い場合は false を返す（呼び側で loadDefaults にフォールバック）
+/// 一番外の入れ物の子から InputConfig の要素を探す（save と同じ形）。読めない行（属性が欠けている・知らない番号）は飛ばす
+/// version は今 1 だけなので、読むが比べない（形を変えたときに、ここで読み分ける）
+///</summary>
 bool InputConfig::load(const char* a_path)
 {
     std::ifstream ifs(a_path, std::ios::binary);

@@ -9,55 +9,55 @@
 #include "GamePadDevice.h"
 #include "Mouse.h"
 
-// ────────────────────────────────────────────────
-// InputBuilder：Input を組み立てるためのゲーム側向け API
-//
-// デバイス名・フォーマット名・ボタン名・ワーク名などの
-// 文字列は InputBuilder.cpp の中だけで管理する
-// 呼び出し側（Pad.cpp 等）は列挙型・キーコードだけで
-// 入力を組み立てられる
-//
-// 使い方：
-//   InputBuilder builder(input);
-//   builder.AddKeyboardDevice();
-//   builder.AddKeyboardKey('w');
-//   builder.AddCollector(CollectorId::InGame);
-//   builder.BindKeyboard(CollectorId::InGame, WorkId::Up, 'w');
-// ────────────────────────────────────────────────
+///<summary>
+/// InputBuilder：Input を組み立てるためのゲーム側向け API
+///
+/// デバイス名・フォーマット名・ボタン名・ワーク名などの
+/// 文字列は InputBuilder.cpp の中だけで管理する
+/// 呼び出し側（Pad.cpp 等）は列挙型・キーコードだけで
+/// 入力を組み立てられる
+///
+/// 使い方：
+///   InputBuilder builder(input);
+///   builder.AddKeyboardDevice();
+///   builder.AddKeyboardKey('w');
+///   builder.AddCollector(CollectorId::InGame);
+///   builder.BindKeyboard(CollectorId::InGame, WorkId::Up, 'w');
+///</summary>
 class InputBuilder
 {
 public:
     explicit InputBuilder(::Input& a_input);
 
-    // ─────────────────────────────────────────
-    // デバイス登録
-    // ─────────────────────────────────────────
+    ///<summary>
+    /// デバイス登録
+    ///</summary>
     std::shared_ptr<KeyboardDevice> AddKeyboardDevice();
     std::shared_ptr<MouseDevice>    AddMouseDevice();
     std::shared_ptr<JoystickDevice> AddJoystickDevice();
     std::shared_ptr<GamePadDevice> AddGamePadDevice();
 
-    // ─────────────────────────────────────────
-    // 物理ボタン／軸の登録（名前は内部で自動生成される）
-    // ─────────────────────────────────────────
+    ///<summary>
+    /// 物理ボタン／軸の登録（名前は内部で自動生成される）
+    ///</summary>
     void AddKeyboardKey(char a_asciiKey);
     void AddMouseButton(GameLib::Input::Mouse::Button a_button);
     void AddMouseAxis(GameLib::Input::MouseAxisKind a_axis);
     void AddJoystickButton(int a_buttonCode);
     void AddJoystickAxis(GameLib::Input::JoystickAxisKind a_axis);
 
-    // ─────────────────────────────────────────
-    // コレクター
-    // ─────────────────────────────────────────
+    ///<summary>
+    /// コレクター
+    ///</summary>
     std::shared_ptr<InputCollector> AddCollector(GameLib::Input::CollectorId a_id);
     void SetCollectorActive(GameLib::Input::CollectorId a_id, bool a_active);
 
-    // ─────────────────────────────────────────
-    // ワークへのバインド／解除
-    //
-    // Bind 系はデバイス未登録なら自動生成し、物理キーも自動登録する
-    // ゲーム側は AddXxxDevice / AddXxxKey を先に呼ばなくてよい
-    // ─────────────────────────────────────────
+    ///<summary>
+    /// ワークへのバインド／解除
+    ///
+    /// Bind 系はデバイス未登録なら自動生成し、物理キーも自動登録する
+    /// ゲーム側は AddXxxDevice / AddXxxKey を先に呼ばなくてよい
+    ///</summary>
     void BindKeyboard(GameLib::Input::CollectorId a_collector, GameLib::Input::WorkId a_work, char a_asciiKey);
     void BindMouse(GameLib::Input::CollectorId a_collector, GameLib::Input::WorkId a_work, GameLib::Input::Mouse::Button a_button);
     void BindJoystickButton(GameLib::Input::CollectorId a_collector, GameLib::Input::WorkId a_work, int a_buttonCode);
@@ -74,10 +74,10 @@ public:
     void UnbindMouse(GameLib::Input::CollectorId a_collector, GameLib::Input::WorkId a_work, GameLib::Input::Mouse::Button a_button);
     void UnbindJoystickButton(GameLib::Input::CollectorId a_collector, GameLib::Input::WorkId a_work, int a_buttonCode);
 
-    // ─────────────────────────────────────────
-    // レコード単位の適用（InputConfig から使う）
-    // デバイス種別で上の Bind/Unbind へ振り分ける
-    // ─────────────────────────────────────────
+    ///<summary>
+    /// レコード単位の適用（InputConfig から使う）
+    /// デバイス種別で上の Bind/Unbind へ振り分ける
+    ///</summary>
     void Bind(const GameLib::Input::BindingRecord& a_record);
     void Unbind(const GameLib::Input::BindingRecord& a_record);
 
@@ -105,11 +105,11 @@ private:
     std::shared_ptr<GamePadAxisFormat>     m_gamePadAxes;
 };
 
-// ────────────────────────────────────────────────
-// ワーク状態の問い合わせ（読み取り専用なのでフリー関数にしている）
-//
-// WorkId → ワーク名文字列の変換は InputBuilder.cpp が管理する
-// ────────────────────────────────────────────────
+///<summary>
+/// ワーク状態の問い合わせ（読み取り専用なのでフリー関数にしている）
+///
+/// WorkId → ワーク名文字列の変換は InputBuilder.cpp が管理する
+///</summary>
 namespace GameLib {
 namespace Input {
 

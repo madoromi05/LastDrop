@@ -4,11 +4,11 @@
 #include "GameLib/Input/Mouse.h"
 using namespace GameLib::Input;
 
-// ────────────────────────────────────────────────
-// マウスボタン用フォーマット
-//
-// KeyCodeType = Mouse::Button
-// ────────────────────────────────────────────────
+///<summary>
+/// マウスボタン用フォーマット
+///
+/// KeyCodeType = Mouse::Button
+///</summary>
 class MouseButtonFormat : public InputButtonFormatBase<Mouse::Button>
 {
 public:
@@ -18,13 +18,13 @@ public:
     }
 };
 
-// ────────────────────────────────────────────────
-// マウス軸（移動量）用フォーマット
-//
-// KeyCodeType = int（軸の種類を番号で区別する）
-//   0 : マウス移動（velocityX, velocityY）
-//   1 : ホイール（wheel を width に入れる）
-// ────────────────────────────────────────────────
+///<summary>
+/// マウス軸（移動量）用フォーマット
+///
+/// KeyCodeType = int（軸の種類を番号で区別する）
+///   0 : マウス移動（velocityX, velocityY）
+///   1 : ホイール（wheel を width に入れる）
+///</summary>
 class MouseAxisFormat : public InputAxisFormatBase<int>
 {
 public:
@@ -47,9 +47,9 @@ public:
     }
 };
 
-// ────────────────────────────────────────────────
-// マウスデバイス
-// ────────────────────────────────────────────────
+///<summary>
+/// マウスデバイス
+///</summary>
 class MouseDevice : public InputDeviceBase<int>
 {
     // ボタンと軸で KeyCodeType が違うため、
@@ -57,10 +57,10 @@ class MouseDevice : public InputDeviceBase<int>
     // ボタンコードを int に統一したラッパーを使う
 };
 
-// ────────────────────────────────────────────────
-// マウスボタンを int コードで扱うフォーマット（デバイス統一用）
-// Mouse::Button を int にキャストして保持する
-// ────────────────────────────────────────────────
+///<summary>
+/// マウスボタンを int コードで扱うフォーマット（デバイス統一用）
+/// Mouse::Button を int にキャストして保持する
+///</summary>
 class MouseButtonFormatInt : public InputButtonFormatBase<int>
 {
 public:

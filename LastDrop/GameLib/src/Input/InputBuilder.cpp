@@ -6,10 +6,10 @@
 
 using namespace GameLib::Input;
 
-// ────────────────────────────────────────────────
-// 文字列管理はすべてこのファイルの中に閉じ込める
-// ゲーム側（Pad.cpp 等）はこれらの文字列を一切知らなくてよい
-// ────────────────────────────────────────────────
+///<summary>
+/// 文字列管理はすべてこのファイルの中に閉じ込める
+/// ゲーム側（Pad.cpp 等）はこれらの文字列を一切知らなくてよい
+///</summary>
 namespace
 {
     const char* kFormatKeys = "Keys";
@@ -224,11 +224,11 @@ namespace
     template<class T, int N>
     constexpr int countOf(const T(&)[N]) { return N; }
 
-    // ────────────────────────────────────────────────
-    // デフォルト割当表（このゲームの初期操作）
-    // 「手続きの羅列」ではなく「データの表」。行を足す／消すだけで割当が変わる
-    // ここが入力データの一元管理場所で、ゲーム側は番号で引くだけ
-    // ────────────────────────────────────────────────
+    ///<summary>
+    /// デフォルト割当表（このゲームの初期操作）
+    /// 「手続きの羅列」ではなく「データの表」。行を足す／消すだけで割当が変わる
+    /// ここが入力データの一元管理場所で、ゲーム側は番号で引くだけ
+    ///</summary>
 
     // Player 0：キーボード＋マウス＋パッド
     const BindingRecord kDefaultsP0[] = {
@@ -424,10 +424,10 @@ void InputBuilder::SetCollectorActive(CollectorId a_id, bool a_active)
     if (col) col->SetActive(a_active);
 }
 
-// ─────────────────────────────────────────
-// 「無ければ生成、あれば取得」ヘルパ
-// Bind だけで入力系一式が組み上がるようにするための土台
-// ─────────────────────────────────────────
+///<summary>
+/// 「無ければ生成、あれば取得」ヘルパ
+/// Bind だけで入力系一式が組み上がるようにするための土台
+///</summary>
 std::shared_ptr<KeyboardButtonFormat> InputBuilder::ensureKeyboardFormat()
 {
     if (!m_keyboardKeys) AddKeyboardDevice();
@@ -552,9 +552,9 @@ void InputBuilder::UnbindJoystickButton(CollectorId a_collector, WorkId a_work, 
     if (col) col->RemoveButtonFromButtonWork(WorkName(a_work), DeviceKindName(DeviceKind::Joystick), JoystickButtonName(a_buttonCode));
 }
 
-// ─────────────────────────────────────────
-// レコード1件を適用／解除（デバイス種別で振り分け）
-// ─────────────────────────────────────────
+///<summary>
+/// レコード1件を適用／解除（デバイス種別で振り分け）
+///</summary>
 void InputBuilder::Bind(const BindingRecord& a_record)
 {
     switch (a_record.device)

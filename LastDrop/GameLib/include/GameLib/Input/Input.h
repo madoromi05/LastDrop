@@ -7,28 +7,16 @@
 #include "InputDeviceCentor.h"
 #include "InputCollector.h"
 
-// ────────────────────────────────────────────────
-// 最上位クラス：Input
-//
-// 外部から触るのはこのクラスだけでよい
-//
-// ─ 初期化の流れ ─
-//   Input input;
-//   auto kb = input.AddDevice<KeyboardDevice>("Keyboard");
-//   auto fmt = kb->AddInputButtonFormat<KeyboardButtonFormat>("Keys");
-//   fmt->AddButton("W", 'w');
-//   fmt->AddButton("Space", ' ');
-//
-//   auto col = input.AddCollector("InGame");
-//   col->AddButtonToButtonWork("MoveUp", "Keyboard", "W");
-//   col->AddButtonToButtonWork("Jump",   "Keyboard", "Space");
-// ────────────────────────────────────────────────
+///<summary>
+/// 最上位クラス：Input
+/// 外部から触るのはこのクラスだけでよい
+///</summary>
 class Input
 {
 public:
-    // ─────────────────────────────────────────
-    // デバイス管理
-    // ─────────────────────────────────────────
+    ///<summary>
+    /// デバイス管理
+    ///</summary>
 
     template<typename DeviceType>
     std::shared_ptr<DeviceType> AddDevice(std::string_view a_deviceName)
@@ -52,9 +40,9 @@ public:
         return m_deviceCentor.GetAllDevice();
     }
 
-    // ─────────────────────────────────────────
-    // コレクター管理（シーン別割り当て）
-    // ─────────────────────────────────────────
+    ///<summary>
+    /// コレクター管理（シーン別割り当て）
+    ///</summary>
 
     std::shared_ptr<InputCollector> AddCollector(std::string_view a_collectorName)
     {
@@ -76,12 +64,12 @@ public:
         return m_umNameToCollector;
     }
 
-    // ─────────────────────────────────────────
-    // ワーク結果の取得
-    //
-    // Update() 後に有効。アクティブなコレクターの
-    // 全ワークを OR 合成した結果を返す
-    // ─────────────────────────────────────────
+    ///<summary>
+    /// ワーク結果の取得
+    ///
+    /// Update() 後に有効。アクティブなコレクターの
+    /// 全ワークを OR 合成した結果を返す
+    ///</summary>
 
     short GetButtonWorkState(std::string_view a_work) const
     {
@@ -100,13 +88,13 @@ public:
         return (itr != m_umWorkToAxisResult.end()) ? itr->second : AxisStatus();
     }
 
-    // ─────────────────────────────────────────
-    // 毎フレーム更新
-    //
-    // 1. 全デバイスを更新（物理入力を読む）
-    // 2. アクティブなコレクターを走査し
-    //    ワーク → ボタン/軸 の結果を OR 合成してキャッシュ
-    // ─────────────────────────────────────────
+    ///<summary>
+    /// 毎フレーム更新
+    ///
+    /// 1. 全デバイスを更新（物理入力を読む）
+    /// 2. アクティブなコレクターを走査し
+    ///    ワーク → ボタン/軸 の結果を OR 合成してキャッシュ
+    ///</summary>
     void Update()
     {
         m_deviceCentor.Update();

@@ -62,7 +62,7 @@ public:
 	mThreadId( 0 ),
 	mWindowHandle( NULL ),
 	mWindowPlacement(),
-	mCursor( NULL ){
+	mCursorResource( 0 ){
 		mWindowPlacement.length = sizeof( mWindowPlacement );
 		//getTime()用バイアス値計算
 		unsigned time = timeGetTime();
@@ -71,17 +71,14 @@ public:
 
 		mThreadId = GetCurrentThreadId();	//スレッドID取得
 	}
-	~Impl(){
-		if ( mCursor ){
-			DestroyCursor( mCursor );
+	//setCursorResource で指定されたカーソルを、画面の拡大率に合う大きさで読む。指定が無い・読めないときは標準の矢印
+	//LoadCursor が返すのは共有の物なので、どちらも消さない
+	HCURSOR loadCursor( HINSTANCE instance ) const {
+		HCURSOR cursor = NULL;
+		if ( mCursorResource ){
+			cursor = LoadCursor( instance, MAKEINTRESOURCE( mCursorResource ) );
 		}
-	}
-	//setCursorFile で指定された .cur を、画面の拡大率に合う大きさで読む。指定が無い・読めないときは標準の矢印
-	HCURSOR loadCursor(){
-		if ( !mCursorFile.empty() ){
-			mCursor = static_cast< HCURSOR >( LoadImageA( NULL, mCursorFile.c_str(), IMAGE_CURSOR, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE ) );
-		}
-		return mCursor ? mCursor : LoadCursor( NULL, IDC_ARROW );
+		return cursor ? cursor : LoadCursor( NULL, IDC_ARROW );
 	}
 	void enableFullScreen( bool f ){
 		if ( mFullScreen != f ){
@@ -142,8 +139,7 @@ public:
 	Array< std::string > mDroppedItems;
 	HWND mWindowHandle;
 	WINDOWPLACEMENT mWindowPlacement; //フルスクリーンからウィンドウへ戻すときの位置・大きさ・最大化の有無
-	std::string mCursorFile;
-	HCURSOR mCursor; //ファイルから読んだカーソル。標準の矢印のときは NULL（共有の物なので消さない）
+	int mCursorResource; //exe に埋め込んだカーソルの番号。0 なら標準の矢印
 };
 
 Impl* gImpl = 0; //唯一のインスタンス
@@ -258,8 +254,8 @@ void WindowCreator::Configuration::setTitle( const char* title ){
 	gImpl->mTitle = title;
 }
 
-void WindowCreator::Configuration::setCursorFile( const char* path ){
-	gImpl->mCursorFile = path;
+void WindowCreator::Configuration::setCursorResource( int id ){
+	gImpl->mCursorResource = id;
 }
 
 void WindowCreator::Configuration::enableFullScreen( bool f ){
@@ -415,7 +411,7 @@ ATOM MyRegisterClass(HINSTANCE hInstance)
 	wcex.cbWndExtra		= 0;
 	wcex.hInstance		= hInstance;
 	wcex.hIcon			= LoadIcon(hInstance, MAKEINTRESOURCE(IDI_WINDOWCREATOR));
-	wcex.hCursor		= gImpl->loadCursor();
+	wcex.hCursor		= gImpl->loadCursor( hInstance );
 	wcex.hbrBackground	= (HBRUSH)(COLOR_WINDOW+1);
 	wcex.lpszMenuName	= MAKEINTRESOURCE(IDC_WINDOWCREATOR);
 	wcex.lpszClassName	= szWindowClass;
