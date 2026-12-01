@@ -6,6 +6,7 @@
 #include "GameSrc/World/GameObjectWorld.h"
 #include "GameSrc/Player/PlayerCommand.h"
 #include "GameSrc/Player/PlayerFactory.h"
+#include "GameSrc/Player/PlayerStart.h"
 #include "GameSrc/Interaction/PropFactory.h"
 #include "GameSrc/Weapon/Bullet/BulletList.h"
 #include "GameSrc/Scene/Game/World/TownEnvironment.h"
@@ -19,7 +20,7 @@
 
 class MeshCache;
 class TownCache;
-class TownEdits;
+class TownLayout;
 class StaticMeshData;
 class PlayerComponent;
 
@@ -53,10 +54,11 @@ public:
 	// 部品の読み込みを頼むだけ（非同期）。meshes->update() が true を返してから、下のロードの段階を順に呼ぶ
 	// meshes: 設計図を借りる倉庫。town: 町の決まった形（歩ける床・隠れの表）を起動中 1 回だけ作って持つ所
 	// どちらも所有権は受け取らない。nullptr 不可。この世界より長く生きていること
+	// townLayout: 町に置く物の置き場所。写すだけで覚えない
 	// condition: 今日の条件（街灯・霧・足音の届く距離・ゾンビの数）。F6 の changeDayCondition で替わる
 	// startBag: 始めのカバンの中身（RaidStart::startBag）。写して持ち、自キャラを置くときに自キャラの持ち物へ渡す
 	// spawning: ゾンビを勝手に湧かせるか
-	GameWorld( MeshCache* meshes, TownCache* town, const TownEdits* townEdits, DayCondition condition, const ItemGrid& startBag, ZombieSpawning spawning );
+	GameWorld( MeshCache* meshes, TownCache* town, const TownLayout& townLayout, DayCondition condition, const ItemGrid& startBag, ZombieSpawning spawning );
 	~GameWorld();
 	GameWorld( const GameWorld& ) = delete;
 	GameWorld& operator=( const GameWorld& ) = delete;
@@ -69,8 +71,8 @@ public:
 	void buildNavMesh();												// ゾンビの歩ける床を TownCache から借りて、共有の棚へ置く（その車の置き場所の床がまだ無ければ、町の動かない形から作る）。buildTown の後
 	void buildVisibility();												// 建物の隠れの表を TownCache から借りる（同じ）。buildTown の後
 	// 自キャラ（と手に持つ銃）を置き、ゾンビを湧かせる係（ZombieSpawner）を作る。歩ける床の後（ゾンビが共有の棚から床を借りる）
-	// escapeCarSpot: buildTown と同じ番号（自キャラはその車のそばから始める。TownEscapeCarSpot::playerStart）
-	void placeActors( int escapeCarSpot );
+	// playerStart: 自キャラの始め方（ふつうは、buildTown と同じ番号の車のそば。TownEscapeCarSpot::playerStart）
+	void placeActors( const PlayerStart& playerStart );
 	void alertZombiesToNoise( const GameLib::Math::Vector3& position );	// 物音（脱出の車のエンジンなど）がした。銃声と同じ距離の内のゾンビが、その場所へ寄ってくる
 	// 1ティック進める
 	//   Input（自キャラが操作どおりに動く・撃つ。足音・銃声をゾンビへ知らせる）→ 撃ったなら弾を出す → 弾を飛ばし、当たった所を CombatResolver が解決
@@ -137,8 +139,7 @@ public:
 
 private:
 	// 物を組み立てて置く関数は、1 つの関数で 1 つの物だけを作る（中の変数は画像と同じ obj）
-	// 自キャラ（と手に持つ銃）を、その日の脱出の車のそばへ置く（place から。組み立ては mPlayerFactory）
-	void placePlayer( int escapeCarSpot );
+	void placePlayer( const PlayerStart& start );	// 自キャラ（と手に持つ銃）を start の所へ置く（placeActors から。組み立ては mPlayerFactory）
 
 	// 今日の条件と、その効き目（DayCondition.cpp の表の 1 行の写し。F6 で書き替わるので写して持つ）
 	// ゾンビの係が mDay を指して読むので、mZombies より先に宣言する

@@ -670,13 +670,25 @@
     <ClCompile Include="GameSrc\src\DebugMode\TownEditPreview.cpp">
       <Filter>GameSrc\DebugMode</Filter>
     </ClCompile>
-    <ClCompile Include="GameSrc\src\DebugMode\TownEditOriginals.cpp">
-      <Filter>GameSrc\DebugMode</Filter>
-    </ClCompile>
     <ClCompile Include="GameSrc\src\DebugMode\TownEditModelMover.cpp">
       <Filter>GameSrc\DebugMode</Filter>
     </ClCompile>
     <ClCompile Include="GameSrc\src\DebugMode\TownEditFrame.cpp">
+      <Filter>GameSrc\DebugMode</Filter>
+    </ClCompile>
+    <ClCompile Include="GameSrc\src\DebugMode\WireBox.cpp">
+      <Filter>GameSrc\DebugMode</Filter>
+    </ClCompile>
+    <ClCompile Include="GameSrc\src\DebugMode\TownEditObjects.cpp">
+      <Filter>GameSrc\DebugMode</Filter>
+    </ClCompile>
+    <ClCompile Include="GameSrc\src\DebugMode\TownAimBoard.cpp">
+      <Filter>GameSrc\DebugMode</Filter>
+    </ClCompile>
+    <ClCompile Include="GameSrc\src\DebugMode\TownAim.cpp">
+      <Filter>GameSrc\DebugMode</Filter>
+    </ClCompile>
+    <ClCompile Include="GameSrc\src\DebugMode\TownAimLabels.cpp">
       <Filter>GameSrc\DebugMode</Filter>
     </ClCompile>
     <ClCompile Include="GameSrc\src\DebugMode\TownEditReload.cpp">
@@ -712,13 +724,25 @@
     <ClInclude Include="GameSrc\include\GameSrc\DebugMode\TownEditPreview.h">
       <Filter>GameSrc\DebugMode</Filter>
     </ClInclude>
-    <ClInclude Include="GameSrc\include\GameSrc\DebugMode\TownEditOriginals.h">
-      <Filter>GameSrc\DebugMode</Filter>
-    </ClInclude>
     <ClInclude Include="GameSrc\include\GameSrc\DebugMode\TownEditModelMover.h">
       <Filter>GameSrc\DebugMode</Filter>
     </ClInclude>
     <ClInclude Include="GameSrc\include\GameSrc\DebugMode\TownEditFrame.h">
+      <Filter>GameSrc\DebugMode</Filter>
+    </ClInclude>
+    <ClInclude Include="GameSrc\include\GameSrc\DebugMode\WireBox.h">
+      <Filter>GameSrc\DebugMode</Filter>
+    </ClInclude>
+    <ClInclude Include="GameSrc\include\GameSrc\DebugMode\TownEditObjects.h">
+      <Filter>GameSrc\DebugMode</Filter>
+    </ClInclude>
+    <ClInclude Include="GameSrc\include\GameSrc\DebugMode\TownAimBoard.h">
+      <Filter>GameSrc\DebugMode</Filter>
+    </ClInclude>
+    <ClInclude Include="GameSrc\include\GameSrc\DebugMode\TownAim.h">
+      <Filter>GameSrc\DebugMode</Filter>
+    </ClInclude>
+    <ClInclude Include="GameSrc\include\GameSrc\DebugMode\TownAimLabels.h">
       <Filter>GameSrc\DebugMode</Filter>
     </ClInclude>
     <ClInclude Include="GameSrc\include\GameSrc\DebugMode\TownEditReload.h">
@@ -915,7 +939,10 @@
     <ClCompile Include="GameSrc\src\Map\TownCache.cpp">
       <Filter>GameSrc\Map</Filter>
     </ClCompile>
-    <ClCompile Include="GameSrc\src\Map\TownEdits.cpp">
+    <ClCompile Include="GameSrc\src\Map\TownLayout.cpp">
+      <Filter>GameSrc\Map</Filter>
+    </ClCompile>
+    <ClCompile Include="GameSrc\src\Map\TownLayoutLimits.cpp">
       <Filter>GameSrc\Map</Filter>
     </ClCompile>
     <ClCompile Include="GameSrc\src\Map\TownEditFile.cpp">
@@ -1536,6 +1563,9 @@
     <ClCompile Include="GameSrc\src\Player\PlayerGrabComponent.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="GameSrc\src\Player\FreeFall.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
     <ClCompile Include="GameSrc\src\Player\PlayerFlightComponent.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
@@ -1895,6 +1925,9 @@
     <ClInclude Include="GameLib\include\GameLib\Base\IBinaryStream.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="GameLib\include\GameLib\Base\LittleEndian.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="GameLib\include\GameLib\Base\MemoryManager.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -2117,7 +2150,10 @@
     <ClInclude Include="GameSrc\include\GameSrc\Map\TownCache.h">
       <Filter>GameSrc\Map</Filter>
     </ClInclude>
-    <ClInclude Include="GameSrc\include\GameSrc\Map\TownEdits.h">
+    <ClInclude Include="GameSrc\include\GameSrc\Map\TownLayout.h">
+      <Filter>GameSrc\Map</Filter>
+    </ClInclude>
+    <ClInclude Include="GameSrc\include\GameSrc\Map\TownLayoutLimits.h">
       <Filter>GameSrc\Map</Filter>
     </ClInclude>
     <ClInclude Include="GameSrc\include\GameSrc\Map\TownEditFile.h">
@@ -2414,6 +2450,9 @@
     <ClInclude Include="GameSrc\include\GameSrc\Core\GameSettings.h">
       <Filter>GameSrc\Core</Filter>
     </ClInclude>
+    <ClInclude Include="GameSrc\include\GameSrc\Core\Gravity.h">
+      <Filter>GameSrc\Core</Filter>
+    </ClInclude>
     <ClInclude Include="GameSrc\include\GameSrc\Core\GameTime.h">
       <Filter>GameSrc\Core</Filter>
     </ClInclude>
@@ -2508,6 +2547,9 @@
       <Filter>GameSrc\Render\SkinnedMesh</Filter>
     </ClInclude>
     <ClInclude Include="GameSrc\include\GameSrc\Player\PlayerCommand.h">
+      <Filter>GameSrc\Player</Filter>
+    </ClInclude>
+    <ClInclude Include="GameSrc\include\GameSrc\Player\PlayerStart.h">
       <Filter>GameSrc\Player</Filter>
     </ClInclude>
     <ClInclude Include="GameSrc\include\GameSrc\Math\MatrixBlend.h">
@@ -2892,6 +2934,9 @@
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="GameSrc\include\GameSrc\Player\PlayerGrabComponent.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="GameSrc\include\GameSrc\Player\FreeFall.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="GameSrc\include\GameSrc\Player\PlayerFlightComponent.h">

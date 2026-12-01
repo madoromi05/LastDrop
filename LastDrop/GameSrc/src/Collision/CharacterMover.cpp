@@ -96,6 +96,11 @@ float CharacterMover::followGround( const Vector3& position ) const {
 	return position.y + step;
 }
 
+bool CharacterMover::groundSurface( const Vector3& position, float* height ) const {
+	ASSERT( mWorld && "CharacterMover : world is not set." );
+	return mWorld->groundSurface( position, height );
+}
+
 void CharacterMover::depenetrate( BoxCollider* box, const CollisionWorld::BodyFilter& filter ) const {
 	for ( int i = 0; i < kMaxDepenetrationIterations; ++i ) {
 		Vector3 push;

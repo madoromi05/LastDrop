@@ -9,6 +9,7 @@
 #include "GameSrc/Map/TownMap.h"
 #include "GameSrc/Map/TownEditFile.h"
 #include "GameSrc/Map/TownEditFileState.h"
+#include "GameSrc/Map/TownLayout.h"
 #include "GameSrc/Map/TownCache.h"
 #include "GameSrc/Map/NavMesh.h"
 #include "GameSrc/Scene/Game/World/TownEnvironment.h"
@@ -32,7 +33,7 @@ namespace{
 	TownBakeChain gChain;					// Bake・Bake all の、まだ書いていない車の置き場所
 	TownBakeStatus gStatus;					// 床と表のファイルの状態（最後に求め直したときの物）
 	bool gStatusDirty = true;				// 書き出した・読み直したので、状態を求め直すか
-	unsigned gStatusRevision = 0;			// 状態を求めたときの手直しの revision（変わったら求め直す）
+	unsigned gStatusRevision = 0;			// 状態を求めたときの置き場所の revision（変わったら求め直す）
 	float gDefaultRadius = kUnknownRadius;	// Release が床を作る長さ。ゾンビの体の頂点を全部見るので、起動中 1 回だけ求める
 	TownBakeReport gReport;					// 今の Bake・Bake all で保存・書いた物（終わったときの知らせに全部出す）
 	std::string gMessage;					// 最後の Bake の様子・結果
@@ -64,36 +65,36 @@ namespace{
 	}
 
 	bool canBake( const TownEditPanel::Context& context ) {	// 読み終えた出撃と、書き出す材料がそろっているか
-		return context.edits && context.file && context.town && context.record && context.cache && context.collisionWorld && context.zombies;
+		return context.layout && context.file && context.town && context.record && context.cache && context.collisionWorld && context.zombies;
 	}
 
-	bool loadedIsCurrent( const TownEditPanel::Context& context ) {	// 今の出撃の町が、今の手直しを当てた町と同じ床・表になるか
-		const TownMap edited( context.edits, townEditLimits() );
+	bool loadedIsCurrent( const TownEditPanel::Context& context ) {	// 今の出撃の町が、今の置き場所の町と同じ床・表になるか
+		const TownMap edited( *context.layout );
 		return TownBakeStatus::bakesSame( context.town->map(), edited, context.escapeCarSpot, defaultRadius( context ) );
 	}
 
 	// ── 1 段ずつ進める ──
-	bool saveEdits( const TownEditPanel::Context& context, std::string* error ) {	// 手直しを TownEdit.xml へ保存する。書けなければ false と、その理由を error へ入れる
-		if ( !TownEditFile::save( TownEditFile::kPath, *context.edits, error ) ) {
+	bool saveLayout( const TownEditPanel::Context& context, std::string* error ) {	// 今の置き場所を TownEdit.xml へ保存する。書けなければ false と、その理由を error へ入れる
+		if ( !TownEditFile::save( TownEditFile::kPath, *context.layout, error ) ) {
 			return false;
 		}
-		context.file->saved( *context.edits );
+		context.file->saved( *context.layout );
 		gReport.recordSave();
 		return true;
 	}
 
-	// 今の出撃の車の置き場所の床と、表を書く。手直しをファイルから変えていれば、先に TownEdit.xml へ保存する（次の起動が同じ町を組み立てて、指紋が合うように）
-	// 書くのは手直しと同じ町だと確かめた出撃だけなので、ここで保存すれば、ファイルの手直しと書いた床が必ずそろう
+	// 今の出撃の車の置き場所の床と、表を書く。置き場所をファイルから変えていれば、先に TownEdit.xml へ保存する（次の起動が同じ町を組み立てて、指紋が合うように）
+	// 書くのは今の置き場所と同じ町だと確かめた出撃だけなので、ここで保存すれば、ファイルの置き場所と書いた床が必ずそろう
 	// ファイルに読めなかった行があれば、保存するとその行が消えるので、保存も書き出しもせずに止まる（直すか Save を押すかは使う人が決める）
 	void bakeLoadedSpot( const TownEditPanel::Context& context ) {
-		const TownEditFileState::BakeSave save = context.file->bakeSave( *context.edits, GameLib::FileIO::Manager().exists( TownEditFile::kPath ) );
+		const TownEditFileState::BakeSave save = context.file->bakeSave( *context.layout, GameLib::FileIO::Manager().exists( TownEditFile::kPath ) );
 		if ( save == TownEditFileState::BakeSave::Refuse ) {
 			gChain.finishBake( false );
 			setMessage( "Bake stopped: TownEdit.xml has unread rows. Fix it or press Save.", true );
 			return;
 		}
 		std::string error;
-		const bool written = ( save != TownEditFileState::BakeSave::Save || saveEdits( context, &error ) ) &&
+		const bool written = ( save != TownEditFileState::BakeSave::Save || saveLayout( context, &error ) ) &&
 			context.cache->bake( context.escapeCarSpot, context.town->map(), *context.collisionWorld, context.town->buildings(),
 				defaultRadius( context ), &error );
 		gChain.finishBake( written );
@@ -106,9 +107,9 @@ namespace{
 		setMessage( gReport.text( "Baking:" ), false );
 	}
 
-	void requestReload( const TownEditPanel::Context& context, TownEditReload* reload ) {	// 続きの車の置き場所で出撃を読み直す。日の条件は今のまま
+	void requestReload( const TownEditPanel::Context& context, TownEditReload* reload ) {	// 続きの車の置き場所で出撃を読み直す。日の条件と自キャラの居場所は今のまま
 		const int spot = gChain.reloadSpot();
-		reload->begin( context.record, context.today, spot );
+		reload->begin( context.record, context.today, spot, context.playerNow );
 		SceneManager::instance().requestRetryRaid();
 		setMessage( "Reloading the raid with " + spotLabel( context.town->map(), spot ) + "...", false );
 	}
@@ -143,17 +144,17 @@ namespace{
 	}
 
 	// ── 欄 ──
-	void refreshStatus( const TownEditPanel::Context& context ) {	// 手直しが変わったか、書き出した・読み直した後だけ、ファイルの状態を求め直す
-		const bool editsChanged = ( context.edits->revision() != gStatusRevision );
-		if ( !gStatusDirty && !editsChanged ) {
+	void refreshStatus( const TownEditPanel::Context& context ) {	// 置き場所が変わったか、書き出した・読み直した後だけ、ファイルの状態を求め直す
+		const bool layoutChanged = ( context.layout->revision() != gStatusRevision );
+		if ( !gStatusDirty && !layoutChanged ) {
 			return;
 		}
-		if ( ImGui::IsAnyItemActive() ) {	// 数字の欄をドラッグしている間は手直しが毎フレーム変わるので、離してから読む（ファイルを全部読むため）
+		if ( ImGui::IsAnyItemActive() ) {	// 数字の欄をドラッグしている間は置き場所が毎フレーム変わるので、離してから読む（ファイルを全部読むため）
 			return;
 		}
-		const TownMap edited( context.edits, townEditLimits() );
+		const TownMap edited( *context.layout );
 		gStatus.update( edited, defaultRadius( context ) );
-		gStatusRevision = context.edits->revision();
+		gStatusRevision = context.layout->revision();
 		gStatusDirty = false;
 	}
 

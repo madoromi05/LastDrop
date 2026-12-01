@@ -54,6 +54,9 @@ public:
 	// position（キャラの足元）の真下の地面の高さを height に書く。地面が登録されていない・足元に面が無ければ false
 	// height: 出力先。nullptr 不可
 	bool groundHeight( const GameLib::Math::Vector3& position, float* height ) const;
+	// position の真上から見た一番上の地面の高さを height に書く（position の高さは見ない。IGroundHeight::surfaceHeight）
+	// 地面が登録されていない・そこに面が無ければ false。height: 出力先。nullptr 不可
+	bool groundSurface( const GameLib::Math::Vector3& position, float* height ) const;
 
 	// 登録された形を読む（当たり判定の表示など、問い合わせ以外で中身を見る係のため）。読むだけで、変えられない
 	const std::vector< BoxCollider >& boxes() const;

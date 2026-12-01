@@ -1,4 +1,5 @@
 #include "GameSrc/DebugMode/CollisionDebugDrawer.h"
+#include "GameSrc/DebugMode/WireBox.h"
 #include "GameSrc/Collision/CollisionWorld.h"
 #include "GameSrc/Collision/WallMesh.h"
 #include "GameSrc/Collision/ICollisionBody.h"
@@ -18,16 +19,15 @@ namespace{
 	// ── 移動の当たり判定（柱）──
 	const int kRectCorners = 4;       // 真上から見た長方形の隅の数
 
-	// ── 部位の当たり判定（箱）──
-	// 隅の番号の 1・2・4 の位が、それぞれ X・Y・Z の -1/+1 にあたる（隅 i と i|位 を結ぶと辺になる）
-	const int kCubeCorners = 8;
-	const int kCubeAxisBits[] = { 1, 2, 4 };
-	const int kCubeEdges = 12;
-	const float kCubeHalf = 1.f; // HitboxSet::boxMatrix が置く立方体の幅の半分（-1〜1）
+	// ── キャラの移動の長方形（足元に平ら）──
+	const float kFlatRingLift = 0.02f; // 地面から浮かせる量（m）。地面とぴったり同じ高さだと、地面に隠れたり出たりしてちらつくため
 
-	// 線の色（VertexColor と同じ詰め方。メッシュの頂点カラーと同じ並び）。白を少し透かして、後ろの体や壁も見えるようにする
+	// 線の色（VertexColor と同じ詰め方。メッシュの頂点カラーと同じ並び）。少し透かして、後ろの体や壁も見えるようにする
 	const float kLineOpacity = 0.5f; // 不透明度（1 で不透明、0 で見えない）
-	const unsigned kLineColor = VertexColor::pack( 1.f, 1.f, 1.f, kLineOpacity );
+	const unsigned kLineColor = VertexColor::pack( 1.f, 1.f, 1.f, kLineOpacity );			// 町（建物と置物）
+	const unsigned kHitboxColor = VertexColor::pack( 1.f, 0.55f, 0.1f, kLineOpacity );		// 部位の箱。線分の当たった所の赤と見分けられる橙
+	const float kMoveBoxOpacity = 0.9f;														// 足元の線は細く地面に紛れるので、ほかより濃くする
+	const unsigned kMoveBoxColor = VertexColor::pack( 0.2f, 1.f, 0.3f, kMoveBoxOpacity );	// キャラの移動の長方形
 
 	// ── 容量 ──
 	const int kVerticesPerLine = 2;
@@ -36,8 +36,9 @@ namespace{
 	int pillarVertexCost( int ringSize ) {
 		return ringSize * kPillarLinesPerCorner * kVerticesPerLine;
 	}
-	const int kBoxVertexCost = kCubeEdges * kVerticesPerLine;	// 部位の箱1つ：線 12 本
-	const int kVertexCapacity = 16000;							// キャラ 1 体で 柱 24 ＋ 部位の箱 12 個 288 頂点。キャラ 40 体＋置物 20 個ぶんに余裕を持たせた。足りなくなったら増やす
+	const int kFlatRingVertexCost = kRectCorners * kVerticesPerLine;	// 平らな長方形1つ：線 4 本
+	const int kBoxVertexCost = WireBox::kVertexNumber;			// 部位の箱1つ：線 12 本
+	const int kVertexCapacity = 16000;							// キャラ 1 体で 長方形 8 ＋ 部位の箱 12 個 288 頂点。キャラ 40 体＋置物 20 個ぶんに余裕を持たせた。足りなくなったら増やす
 	const int kBatchCapacity = 2;								// 線のまとまり 1 つ＋余裕
 
 	// ── 建物の面のかけら ──
@@ -74,20 +75,6 @@ namespace{
 		}
 	}
 
-	// -1〜1 の立方体を boxMatrix で置いた箱の 8 隅（番号の決まりは kCubeAxisBits）
-	void cubeCorners( const Matrix34& boxMatrix, std::vector< Vector3 >* corners ) {
-		corners->clear();
-		for ( int i = 0; i < kCubeCorners; ++i ) {
-			Vector3 local(
-				( i & kCubeAxisBits[ 0 ] ) ? kCubeHalf : -kCubeHalf,
-				( i & kCubeAxisBits[ 1 ] ) ? kCubeHalf : -kCubeHalf,
-				( i & kCubeAxisBits[ 2 ] ) ? kCubeHalf : -kCubeHalf );
-			Vector3 corner;
-			boxMatrix.mul( &corner, local );
-			corners->push_back( corner );
-		}
-	}
-
 	// ── 手前の物に隠れない柱（drawSeeThrough）──
 	const unsigned kSeeThroughColor = VertexColor::pack( 1.f, 0.85f, 0.2f, 1.f );	// 白い当たり判定の線と見分けられる黄（燃料の色）
 	const int kSeeThroughBoxCapacity = 64;											// 一度に描ける箱の数。落ちている物（ガソリンの候補は 10 か所）に余裕を持たせた数。足りなくなったら増やす
@@ -114,51 +101,67 @@ void CollisionDebugDrawer::reserveWallVertices( const CollisionWorld& collisionW
 }
 
 void CollisionDebugDrawer::draw( const CollisionWorld& collisionWorld, const HitWorld& hitWorld, const Matrix44& projectionView,
-const ICollisionBody* hiddenBody, const IHittable* hiddenTarget ) {
+const Layers& layers, const ICollisionBody* hiddenBody, const IHittable* hiddenTarget ) {
 	reserveWallVertices( collisionWorld );
-	collectShapes( collisionWorld, hitWorld, hiddenBody, hiddenTarget );
+	collectShapes( collisionWorld, hitWorld, layers, hiddenBody, hiddenTarget );
 
 	mRenderer.setTransform( projectionView );
 	mRenderer.enableDepthTest( true ); // 物の向こう側の線は隠す
 	mRenderer.enableDepthWrite( false );
 	mRenderer.setBlendMode( Graphics::BLEND_LINEAR ); // 線のアルファで後ろと混ぜる（kLineOpacity）
 	mRenderer.setCullMode( Graphics::CULL_NONE );
-	addWallLines( collisionWorld );
+	if ( layers.town ) {
+		addWallLines( collisionWorld );
+	}
 	for ( const Pillar& pillar : mPillars ) {
 		addPillarLines( mRenderer, pillar, kLineColor );
 	}
-	for ( const std::vector< Vector3 >& corners : mBoxCorners ) {
-		addBoxLines( corners );
+	for ( const std::vector< Vector3 >& ring : mFlatRings ) {
+		addRingLines( ring, kMoveBoxColor );
+	}
+	for ( const Matrix34& box : mHitboxes ) {
+		WireBox::addEdges( mRenderer, box, kHitboxColor );
 	}
 	addRayHitLines();
 	mRenderer.draw();
 }
 
-void CollisionDebugDrawer::collectShapes( const CollisionWorld& collisionWorld, const HitWorld& hitWorld,
+void CollisionDebugDrawer::collectShapes( const CollisionWorld& collisionWorld, const HitWorld& hitWorld, const Layers& layers,
 const ICollisionBody* hiddenBody, const IHittable* hiddenTarget ) {
 	mPillars.clear();
-	mBoxCorners.clear();
+	mFlatRings.clear();
+	mHitboxes.clear();
 	int usedVertices = kRayHitVertexCost; // 線分の当たった所（addRayHitLines）のぶんを先に取っておく
 	std::vector< Vector3 > shape;
-	for ( const BoxCollider& box : collisionWorld.boxes() ) {
-		usedVertices += pillarVertexCost( kRectCorners );
-		if ( usedVertices > kVertexCapacity ) {
-			return;
+	if ( layers.town ) {
+		for ( const BoxCollider& box : collisionWorld.boxes() ) {
+			usedVertices += pillarVertexCost( kRectCorners );
+			if ( usedVertices > kVertexCapacity ) {
+				return;
+			}
+			rectRing( box, &shape );
+			mPillars.push_back( Pillar{ shape, box.height } );
 		}
-		rectRing( box, &shape );
-		mPillars.push_back( Pillar{ shape, box.height } );
 	}
-	for ( const ICollisionBody* body : collisionWorld.bodies() ) {
-		if ( body == hiddenBody ) {
-			continue;
+	if ( layers.moveBoxes ) {
+		for ( const ICollisionBody* body : collisionWorld.bodies() ) {
+			if ( body == hiddenBody ) {
+				continue;
+			}
+			usedVertices += kFlatRingVertexCost;
+			if ( usedVertices > kVertexCapacity ) {
+				return;
+			}
+			BoxCollider box = body->collider();
+			rectRing( box, &shape );
+			for ( Vector3& corner : shape ) {
+				corner.y = box.center.y + kFlatRingLift;	// 中心の y は足元の高さ（BodyFootprint が置く）
+			}
+			mFlatRings.push_back( shape );
 		}
-		usedVertices += pillarVertexCost( kRectCorners );
-		if ( usedVertices > kVertexCapacity ) {
-			return;
-		}
-		BoxCollider box = body->collider();
-		rectRing( box, &shape );
-		mPillars.push_back( Pillar{ shape, box.height } );
+	}
+	if ( !layers.hitboxes ) {
+		return;
 	}
 	for ( const IHittable* target : hitWorld.targets() ) {
 		if ( target == hiddenTarget ) {
@@ -174,8 +177,7 @@ const ICollisionBody* hiddenBody, const IHittable* hiddenTarget ) {
 			if ( usedVertices > kVertexCapacity ) {
 				return;
 			}
-			cubeCorners( boxMatrix, &shape );
-			mBoxCorners.push_back( shape );
+			mHitboxes.push_back( boxMatrix );
 		}
 	}
 }
@@ -219,15 +221,10 @@ void CollisionDebugDrawer::addPillarLines( Scene::PrimitiveRenderer& renderer, c
 	}
 }
 
-void CollisionDebugDrawer::addBoxLines( const std::vector< Vector3 >& corners ) {
-	// 1 つの位だけ違う隅どうしを結ぶと、立方体の 12 辺になる
-	for ( int i = 0; i < kCubeCorners; ++i ) {
-		for ( int bit : kCubeAxisBits ) {
-			if ( i & bit ) {
-				continue;
-			}
-			mRenderer.addLine( corners[ i ], corners[ i | bit ], kLineColor, kLineColor );
-		}
+void CollisionDebugDrawer::addRingLines( const std::vector< Vector3 >& ring, unsigned color ) {
+	int size = static_cast< int >( ring.size() );
+	for ( int i = 0; i < size; ++i ) {
+		mRenderer.addLine( ring[ i ], ring[ ( i + 1 ) % size ], color, color );
 	}
 }
 

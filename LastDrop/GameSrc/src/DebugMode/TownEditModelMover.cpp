@@ -1,5 +1,4 @@
 #include "GameSrc/DebugMode/TownEditModelMover.h"
-#include "GameSrc/DebugMode/TownEditOriginals.h"
 #include "GameSrc/Scene/Game/World/GameWorld.h"
 #include "GameSrc/Scene/Game/World/TownEnvironment.h"
 #include "GameSrc/Map/Building.h"
@@ -17,9 +16,7 @@ using namespace GameLib::Math;
 
 namespace{
 	const int kNoIndex = -1;
-	const unsigned kNotAdded = 0;		// 元の物の Binding::additionId（読まない）
-	const float kSameSpot = 0.05f;		// 手直しの位置と町の物を同じ物とみなす距離（m。手直しの名札と同じ）
-	const int kKindNumber = static_cast< int >( TownEditKind::Count );
+	const float kSameSpot = 0.05f;	// 置き場所と町の物を同じ物とみなす距離（m）
 
 	// 読み込んだ町の、見た目を動かせる物 1 つ
 	struct Candidate{
@@ -27,7 +24,7 @@ namespace{
 		int buildingIndex;		// 建物なら TownEnvironment::buildings の添字。置物なら kNoIndex
 		GameObject* prop;		// 置物なら物。建物なら nullptr
 		Vector3 position;
-		bool taken;				// もう手直しと結んだか
+		bool taken;				// もう置き場所と結んだか
 	};
 
 	TownEditKind groupOf( TownEditKind kind ) {	// 町の物から見分けられる種類。建物と囲いの建物、ゴミ箱と木箱は、物の種類（タグ）では分けられないので同じ組にする
@@ -85,19 +82,6 @@ namespace{
 		return nullptr;
 	}
 
-	bool isSame( const TownPlacement& a, const TownPlacement& b ) {
-		return a.x == b.x && a.y == b.y && a.z == b.z && a.yawDegree == b.yawDegree;
-	}
-
-	const TownEdits::Addition* findAddition( const TownEdits& edits, unsigned id ) {	// 番号 id の足した物。取り消した・Revert で振り直したなら nullptr
-		for ( const TownEdits::Addition& addition : edits.additions() ) {
-			if ( addition.id == id ) {
-				return &addition;
-			}
-		}
-		return nullptr;
-	}
-
 	void moveProp( GameObject* prop, const TownPlacement& to ) {	// 置物の置き場所を書き換えて、見た目を写し直す
 		TransformComponent* transform = prop->getComponent< TransformComponent >();
 		StaticModelComponent* model = prop->getComponent< StaticModelComponent >();
@@ -115,82 +99,43 @@ TownEditModelMover::TownEditModelMover() :
 	mRevision( 0 ) {
 }
 
-void TownEditModelMover::follow( const TownEdits& edits, GameWorld* world ) {
+void TownEditModelMover::follow( const TownLayout& layout, GameWorld* world ) {
 	ASSERT( world && "TownEditModelMover::follow : world is null." );
 	if ( !mBound ) {
-		bind( edits, world );
+		bind( layout, world );
 		mBound = true;
-		mRevision = edits.revision();
+		mRevision = layout.revision();
 		return;
 	}
-	if ( edits.revision() == mRevision ) {
+	if ( layout.revision() == mRevision ) {
 		return;
 	}
-	mRevision = edits.revision();
-	adoptReloadedAdditions( edits );
+	mRevision = layout.revision();
 	for ( Binding& binding : mBindings ) {
-		showBinding( &binding, wantedAt( edits, binding ), world );
+		const TownLayout::Object* object = layout.find( binding.id );
+		showBinding( &binding, object ? &object->at : nullptr, world );
 	}
-	syncPreviews( edits, world );
+	syncPreviews( layout, world );
 }
 
-void TownEditModelMover::bind( const TownEdits& edits, GameWorld* world ) {
+void TownEditModelMover::bind( const TownLayout& layout, GameWorld* world ) {
+	const bool kNotHidden = false;
+	const bool kLightUnread = false;	// lightWasOn は見えなくするときに読む
 	std::vector< Candidate > candidates = collectCandidates( world );
-	auto bindOne = [ this, &candidates ]( TownEditKind kind, int originalIndex, unsigned additionId, const TownPlacement& at ) {
-		const Candidate* candidate = takeNear( &candidates, kind, at );
-		if ( !candidate ) {
-			return;	// 読み込んだ町に無い（手直しの行が使われなかった・形を作れず置けなかった）。その物は枠だけ動く
-		}
-		const bool kNotHidden = false;
-		const bool kLightUnread = false;	// lightWasOn は見えなくするときに読む
-		mBindings.push_back( { kind, originalIndex, additionId, candidate->buildingIndex, GameObjectHandle( candidate->prop ), at, at, kNotHidden, kLightUnread } );
-	};
-	for ( int k = 0; k < kKindNumber; ++k ) {
-		const TownEditKind kind = static_cast< TownEditKind >( k );
-		if ( !hasModel( kind ) ) {
+	for ( const TownLayout::Object& object : layout.objects() ) {
+		if ( !hasModel( object.kind ) ) {
 			continue;
 		}
-		for ( int i = 0; i < TownEditOriginals::count( kind ); ++i ) {
-			if ( const TownPlacement* placed = TownEditOriginals::placedAt( edits, kind, i ) ) {	// 消した物は町に無い
-				bindOne( kind, i, kNotAdded, *placed );
-			}
-		}
+		const Candidate* candidate = takeNear( &candidates, object.kind, object.at );
+		const int buildingIndex = candidate ? candidate->buildingIndex : kNoIndex;
+		GameObject* prop = candidate ? candidate->prop : nullptr;
+		mBindings.push_back( { object.id, buildingIndex, GameObjectHandle( prop ), object.at, kNotHidden, kLightUnread } );
 	}
-	for ( const TownEdits::Addition& addition : edits.additions() ) {
-		if ( hasModel( addition.kind ) ) {
-			bindOne( addition.kind, kNoIndex, addition.id, addition.at );
-		}
-	}
-}
-
-void TownEditModelMover::adoptReloadedAdditions( const TownEdits& edits ) {
-	// Revert はファイルを読み直して足した物に新しい番号を振るので、読み込んだ町の足した物と番号が合わなくなる
-	// 番号を失った町の物に、同じ種類で読み込んだときの位置にある足した物が来たら、その番号へ結び直す（見せる物を二重に置かないため）
-	for ( const TownEdits::Addition& addition : edits.additions() ) {
-		if ( isBoundAddition( addition.id ) || isPreviewed( addition.id ) ) {
-			continue;
-		}
-		for ( Binding& binding : mBindings ) {
-			const bool lostId = ( binding.originalIndex == kNoIndex && !findAddition( edits, binding.additionId ) );
-			if ( lostId && binding.kind == addition.kind && isNear( binding.loaded.x, binding.loaded.z, addition.at ) ) {
-				binding.additionId = addition.id;
-				break;
-			}
-		}
-	}
-}
-
-const TownPlacement* TownEditModelMover::wantedAt( const TownEdits& edits, const Binding& binding ) const {
-	if ( binding.originalIndex != kNoIndex ) {
-		return TownEditOriginals::placedAt( edits, binding.kind, binding.originalIndex );
-	}
-	const TownEdits::Addition* addition = findAddition( edits, binding.additionId );
-	return addition ? &addition->at : nullptr;
 }
 
 void TownEditModelMover::showBinding( Binding* binding, const TownPlacement* to, GameWorld* world ) const {
 	setHidden( binding, to == nullptr, world );
-	if ( !to || isSame( *to, binding->shown ) ) {
+	if ( !to || *to == binding->shown ) {
 		return;	// 消した物は、見えなくする前の位置のまま残す（Reset で戻したときに、そこから動かす）
 	}
 	if ( binding->buildingIndex != kNoIndex ) {
@@ -227,46 +172,46 @@ void TownEditModelMover::setHidden( Binding* binding, bool hidden, GameWorld* wo
 	}
 }
 
-void TownEditModelMover::syncPreviews( const TownEdits& edits, GameWorld* world ) {
-	// 取り消した足した物の見せる物を消し、残っている物は今の位置へ動かす
+void TownEditModelMover::syncPreviews( const TownLayout& layout, GameWorld* world ) {
+	// 無くなった物の見せる物を消し、残っている物は今の位置へ動かす
 	for ( size_t i = mPreviews.size(); i > 0; --i ) {
 		Preview& preview = mPreviews[ i - 1 ];
-		const TownEdits::Addition* addition = findAddition( edits, preview.additionId );
+		const TownLayout::Object* added = layout.find( preview.id );
 		GameObject* object = preview.object.get();
-		if ( !addition ) {
+		if ( !added ) {
 			if ( object ) {
 				world->removeTownEditPreview( object );
 			}
 			mPreviews.erase( mPreviews.begin() + ( i - 1 ) );
 			continue;
 		}
-		if ( object && !isSame( addition->at, preview.shown ) ) {
-			moveProp( object, addition->at );
+		if ( object && added->at != preview.shown ) {
+			moveProp( object, added->at );
 		}
-		preview.shown = addition->at;
+		preview.shown = added->at;
 	}
-	// 新しく足した物を置く。置けなかった物も並びに残す（手直しが変わるたびに置き直そうとしないため）
-	for ( const TownEdits::Addition& addition : edits.additions() ) {
-		if ( !hasModel( addition.kind ) || isBoundAddition( addition.id ) || isPreviewed( addition.id ) ) {
+	// 新しく足した物を置く。置けなかった物も並びに残す（置き場所が変わるたびに置き直そうとしないため）
+	for ( const TownLayout::Object& added : layout.objects() ) {
+		if ( !hasModel( added.kind ) || isBound( added.id ) || isPreviewed( added.id ) ) {
 			continue;
 		}
-		GameObject* object = world->spawnTownEditPreview( addition.kind, addition.at );
-		mPreviews.push_back( { addition.kind, addition.id, GameObjectHandle( object ), addition.at } );
+		GameObject* object = world->spawnTownEditPreview( added.kind, added.at );
+		mPreviews.push_back( { added.id, GameObjectHandle( object ), added.at } );
 	}
 }
 
-bool TownEditModelMover::isBoundAddition( unsigned additionId ) const {
+bool TownEditModelMover::isBound( unsigned id ) const {
 	for ( const Binding& binding : mBindings ) {
-		if ( binding.originalIndex == kNoIndex && binding.additionId == additionId ) {
+		if ( binding.id == id ) {
 			return true;
 		}
 	}
 	return false;
 }
 
-bool TownEditModelMover::isPreviewed( unsigned additionId ) const {
+bool TownEditModelMover::isPreviewed( unsigned id ) const {
 	for ( const Preview& preview : mPreviews ) {
-		if ( preview.additionId == additionId ) {
+		if ( preview.id == id ) {
 			return true;
 		}
 	}

@@ -37,6 +37,9 @@ public:
 	// 一気に合わせると、段差を越えた瞬間に視点が跳ねるので、決まった速さで上り下りする。地面が無ければ position.y のまま
 	// 1ティックに1回、move の後の位置で呼ぶ（返した値を持ち主が自分の位置の y に入れる）
 	float followGround( const GameLib::Math::Vector3& position ) const;
+	// position の真上から見た一番上の地面の高さを height に書く。そこに地面が無ければ false（CollisionWorld::groundSurface）
+	// followGround は足元の近くの面しか見ないので、高い所から落ちる物・地面より下にいる物は、止まる先をこちらで聞く。height: nullptr 不可
+	bool groundSurface( const GameLib::Math::Vector3& position, float* height ) const;
 
 private:
 	GameLib::Math::Vector3 move( const GameLib::Math::Vector3& delta, const CollisionWorld::BodyFilter& filter ) const;	// move の本体。filter に除かれた相手には当たらない

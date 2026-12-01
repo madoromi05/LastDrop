@@ -39,22 +39,22 @@ bool InFile::isError() const {
 	return mImpl->isError();
 }
 
-int InFile::getInt( int p ) const {
+std::int32_t InFile::getInt( int p ) const {
 	ASSERT( mImpl && "FileIO::InFile : This is empty object." );
-	return static_cast< int >( mImpl->getUnsigned( p ) );
+	return static_cast< std::int32_t >( mImpl->getUnsigned( p ) );
 }
 
-unsigned InFile::getUnsigned( int p ) const {
+std::uint32_t InFile::getUnsigned( int p ) const {
 	ASSERT( mImpl && "FileIO::InFile : This is empty object." );
 	return mImpl->getUnsigned( p );
 }
 
-short InFile::getShort( int p ) const {
+std::int16_t InFile::getShort( int p ) const {
 	ASSERT( mImpl && "FileIO::InFile : This is empty object." );
-	return static_cast< short >( mImpl->getUnsignedShort( p ) ); 
+	return static_cast< std::int16_t >( mImpl->getUnsignedShort( p ) );
 }
 
-unsigned short InFile::getUnsignedShort( int p ) const {
+std::uint16_t InFile::getUnsignedShort( int p ) const {
 	ASSERT( mImpl && "FileIO::InFile : This is empty object." );
 	return mImpl->getUnsignedShort( p );
 }

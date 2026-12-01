@@ -1,6 +1,8 @@
 #ifndef INCLUDED_GAME_LOADER_H
 #define INCLUDED_GAME_LOADER_H
 
+#include "GameSrc/Player/PlayerStart.h"
+
 class GameWorld;
 class MeshCache;
 
@@ -12,8 +14,8 @@ class MeshCache;
 class GameLoader{
 public:
 	// world: 段階ごとに組み立てる世界。meshes: 読み込みの進み具合を聞く倉庫。どちらも借りるだけ（nullptr 不可）
-	// escapeCarSpot: 今日の脱出の車の置き場所（RaidSession::escapeCarSpot）
-	GameLoader( GameWorld* world, const MeshCache* meshes, int escapeCarSpot );
+	// escapeCarSpot: 今日の脱出の車の置き場所（RaidSession::escapeCarSpot）。playerStart: 自キャラの始め方
+	GameLoader( GameWorld* world, const MeshCache* meshes, int escapeCarSpot, const PlayerStart& playerStart );
 	GameLoader( const GameLoader& ) = delete;
 	GameLoader& operator=( const GameLoader& ) = delete;
 
@@ -35,6 +37,7 @@ private:
 	GameWorld* mWorld;
 	const MeshCache* mMeshes;
 	int mEscapeCarSpot;
+	PlayerStart mPlayerStart;
 	Stage mStage;
 };
 

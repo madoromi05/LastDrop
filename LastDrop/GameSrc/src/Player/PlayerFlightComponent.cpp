@@ -16,10 +16,23 @@ PlayerFlightComponent::PlayerFlightComponent() :
 
 void PlayerFlightComponent::toggle() {
 	mFlying = !mFlying;
+	if ( mFlying ) {
+		mFall.cancel();	// 落ちている途中にまた飛んだら、その場で止まる
+	} else {
+		mFall.begin();
+	}
 }
 
 bool PlayerFlightComponent::isFlying() const {
 	return mFlying;
+}
+
+bool PlayerFlightComponent::isFalling() const {
+	return mFall.isFalling();
+}
+
+float PlayerFlightComponent::fall( float height, float ground ) {
+	return mFall.step( height, ground );
 }
 
 Vector3 PlayerFlightComponent::step( const PlayerCommand& command, float cameraYaw, float cameraPitch ) const {

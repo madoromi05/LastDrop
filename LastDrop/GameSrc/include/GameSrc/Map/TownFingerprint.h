@@ -12,10 +12,10 @@ class TownMap;
 // （古いファイルの値が合わなくなり、読まずに作り直す）
 namespace TownFingerprint{
 
-// ゾンビの歩ける床。手直しを当てた後の、移動の当たり判定に入る物全部（建物・町を囲む建物・ゴミ箱・木箱・消火栓・街灯）と、
+// ゾンビの歩ける床。移動の当たり判定に入る物全部（建物・町を囲む建物・ゴミ箱・木箱・消火栓・街灯）と、
 // escapeCarSpot 番の脱出の車の置き場所と、床の縁を壁から離す長さ agentRadius（m）から求める
 std::uint64_t navMesh( const TownMap& map, int escapeCarSpot, float agentRadius );
-std::uint64_t visibility( const TownMap& map );	// 建物の隠れの表。手直しを当てた後の建物と町を囲む建物の置き場所から求める
+std::uint64_t visibility( const TownMap& map );	// 建物の隠れの表。建物と町を囲む建物の置き場所から求める
 
 } //namespace TownFingerprint
 

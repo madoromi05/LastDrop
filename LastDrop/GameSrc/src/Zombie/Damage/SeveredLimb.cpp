@@ -4,6 +4,7 @@
 #include "GameSrc/Hit/IRayBlocker.h"
 #include "GameSrc/Math/AxisRotation.h"
 #include "GameSrc/Core/GameTime.h"
+#include "GameSrc/Core/Gravity.h"
 #include "GameSrc/Math/PlacementMatrix.h"
 #include "GameSrc/Render/Culling/DrawCulling.h"
 
@@ -22,7 +23,6 @@ namespace{
 	// 回る速さの範囲（度/秒）。軸はでたらめ
 	const float kMinSpinSpeed = 360.f / GameTime::kTicksPerSecond;
 	const float kMaxSpinSpeed = 720.f / GameTime::kTicksPerSecond;
-	const float kGravityPerTick = 9.8f / ( GameTime::kTicksPerSecond * GameTime::kTicksPerSecond );	// 落ちる加速度（m/ティック²）。本当の重力（9.8m/秒²）
 
 	const float kRestHeight = 0.08f;			// 止まったときの、地面から部位の中心までの高さ（m）。腕・脚の太さの半分くらい
 	// 地面の高さを聞く縦の線（中心の少し上から下まで。m）。歩道の段差（15cm）より長く上から始める
@@ -146,7 +146,7 @@ void SeveredLimb::update( const IRayBlocker* ground ) {
 }
 
 void SeveredLimb::fly( const IRayBlocker* ground ) {
-	mVelocity.y -= kGravityPerTick;
+	mVelocity.y -= Gravity::kPerTick;
 	mCenter += mVelocity;
 	mSpinAngle += mSpinPerTick;
 	// 上へ飛んでいる間は地面に着かないので、聞かない（地面の判定は部品を全部調べるので重い）

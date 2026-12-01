@@ -49,6 +49,11 @@ namespace{
 	const float kProbeBottom = -1.f;
 	const float kHeightProbeTop = MoveHeight::kStepOver;	// 乗る面の高さを調べる縦の線分の上の端。歩いて越えられる段差の高さまで（それより高い面には乗らない）。下の端は材質と同じ
 
+	// キャラの高さに関係なく一番上の面を探す縦の線分の両端（世界の高さ、m）
+	// 地面の部品はどれも車道の面（高さ 0）の近くにある（歩道の面で +15cm ほど・町の外の土は少し下）ので、それを十分に挟む範囲
+	const float kSurfaceProbeTop = 10.f;
+	const float kSurfaceProbeBottom = -10.f;
+
 	const float kGridCellSize = 4.f;	// 当たり判定のますの 1 辺（m）。体の数倍・道の部品と同じくらい
 }
 
@@ -127,6 +132,18 @@ bool TownGround::materialBelow( const Vector3& position, GroundMaterial* materia
 bool TownGround::heightBelow( const Vector3& position, float* height ) const {
 	Vector3 top( position.x, position.y + kHeightProbeTop, position.z );
 	Vector3 down( 0.f, kProbeBottom - kHeightProbeTop, 0.f );
+	float time;
+	Vector3 normal;
+	if ( !nearestTile( top, down, &time, &normal ) ) {
+		return false;
+	}
+	*height = top.y + down.y * time;
+	return true;
+}
+
+bool TownGround::surfaceHeight( const Vector3& position, float* height ) const {
+	Vector3 top( position.x, kSurfaceProbeTop, position.z );
+	Vector3 down( 0.f, kSurfaceProbeBottom - kSurfaceProbeTop, 0.f );
 	float time;
 	Vector3 normal;
 	if ( !nearestTile( top, down, &time, &normal ) ) {

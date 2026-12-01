@@ -41,11 +41,11 @@ LookParams& lookParams() {
 	return gLookParams;
 }
 
-FirstPersonControl::FirstPersonControl( float startYaw, const GameSettings* settings ) :
+FirstPersonControl::FirstPersonControl( float startYaw, float startPitch, const GameSettings* settings ) :
 	mSettings( settings ),
 	mEyeDrop( 0.f ) {
 	ASSERT( mSettings && "FirstPersonControl : settings is null." );
-	mCamera.rotate( startYaw, 0.f );
+	mCamera.rotate( startYaw, startPitch );
 }
 
 FirstPersonControl::~FirstPersonControl() {

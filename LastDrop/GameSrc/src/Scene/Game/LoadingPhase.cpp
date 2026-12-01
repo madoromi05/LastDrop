@@ -1,7 +1,7 @@
 #include "GameSrc/Scene/Game/LoadingPhase.h"
 
-LoadingPhase::LoadingPhase( GameWorld* world, const MeshCache* meshes, int escapeCarSpot, UiRenderer* ui ) :
-	mLoader( world, meshes, escapeCarSpot ),
+LoadingPhase::LoadingPhase( GameWorld* world, const MeshCache* meshes, int escapeCarSpot, const PlayerStart& playerStart, UiRenderer* ui ) :
+	mLoader( world, meshes, escapeCarSpot, playerStart ),
 	mLoadingScreen( ui ),
 	mReady( false ) {
 }

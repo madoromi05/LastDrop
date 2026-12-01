@@ -8,6 +8,7 @@
 #include "GameLib/DebugUi/DebugUi.h"
 #include "GameLib/Input/Manager.h"
 #include "GameLib/Profiling/Profiler.h"
+#include "GameLib/WindowCreator/WindowCreator.h"
 #include "Graphics/ManagerImpl.h"
 #include "ThirdParty/imgui/imgui.h"
 #include "ThirdParty/imgui/imgui_impl_win32.h"
@@ -20,14 +21,21 @@ namespace DebugUi{
 
 namespace{
 	const ImGuiKey kToggleKey = ImGuiKey_F6;	// エディタを開け閉めするキー（F1～F5・F9 は確認用の機能で使用中。F10 は Windows のメニューに入るキー）
-	const ImGuiKey kEditKey = ImGuiMod_Alt;		// 開いている間、押している間だけマウスをエディタに渡すキー（ゲームの操作に Alt は使っていない）
+	const ImGuiKey kEditKey = ImGuiMod_Alt;		// 開いている間、押すたびにマウスの渡し先（ゲーム ⇔ エディタ）を切り替えるキー（ゲームの操作に Alt は使っていない）
 
 	bool gCreated = false;
 	bool gOpen = false;
+	bool gEditing = false;	// マウスをエディタに渡しているか（エディタの窓を触っている間）。それ以外はマウスもゲームのまま
 
-	// エディタの窓を触っている間（開いていて、Alt を押している）。それ以外はマウスもゲームのまま
-	bool isEditing(){
-		return gOpen && ImGui::IsKeyDown( kEditKey );
+	// マウスの渡し先を決め直す。1 フレームに 1 回
+	void updateEditing(){
+		if ( !gOpen || !WindowCreator().isActive() ){
+			// 閉じたらゲームへ戻す（次に開いたときも、ゲームのまま遊べる所から始まる）
+			// 窓が裏へ回ったときも戻す（Alt+Tab の Alt で切り替わったままだと、戻ったときにゲームをマウスで操作できない）
+			gEditing = false;
+		}else if ( ImGui::IsKeyPressed( kEditKey, false ) ){
+			gEditing = !gEditing;
+		}
 	}
 
 	// 触っていない間は、ImGui にマウスを使わせず、カーソルの形も変えさせない（カーソルロックとの取り合いを起こさない）
@@ -87,8 +95,9 @@ void beginFrame(){
 	if ( ImGui::IsKeyPressed( kToggleKey, false ) ){
 		gOpen = !gOpen;
 	}
-	// Alt は押したり離したりするので毎フレーム決め直す（ImGui に効くのは次の NewFrame から）
-	const bool editing = isEditing();
+	// 渡し先は Alt・F6・窓の表裏で変わるので、毎フレーム決め直す（ImGui に効くのは次の NewFrame から）
+	updateEditing();
+	const bool editing = gEditing;
 	applyMouseFlags( io, editing );
 	// どちらが入力を使うかは、ImGui の前のフレームの判定で決める（ImGui のふつうの使い方）
 	// 反映されるのは次に入力を読むとき（1 フレーム遅れ）
@@ -112,6 +121,10 @@ void render(){
 
 bool isOpen(){
 	return gOpen;
+}
+
+bool isEditing(){
+	return gEditing;
 }
 
 } //namespace DebugUi

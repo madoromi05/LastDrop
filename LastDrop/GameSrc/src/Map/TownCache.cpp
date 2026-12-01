@@ -20,7 +20,7 @@
 namespace{
 #ifdef ZF_EDITOR
 	// 書き出したファイルを使えずに作り直すことを、1 行ログへ出す（Debug・Profile だけ。Release は黙って作る）
-	// 無いのは、まだ書き出していないとき。あるのに使えないのは、手直しの後に書き出していない（指紋が違う）か、ファイルが壊れているとき
+	// 無いのは、まだ書き出していないとき。あるのに使えないのは、物を動かした後に書き出していない（指紋が違う）か、ファイルが壊れているとき
 	void logFallback( const char* path ) {
 		const char* reason = GameLib::FileIO::Manager().exists( path ) ? " is stale or broken, building" : " not found, building";
 		GameLib::cout << "TownCache: " << path << reason << GameLib::endl;

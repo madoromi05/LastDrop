@@ -3,6 +3,8 @@
 
 #include "GameLib/Base/Hash.h"
 #include "GameLib/Base/RefString.h"
+#include <bit>
+#include <cstdint>
 #include <string>
 
 
@@ -109,13 +111,15 @@ template<> inline unsigned Hash< unsigned char >::value( const unsigned char& v,
 }
 
 template<> inline unsigned Hash< float >::value( const float& v, unsigned m ) const {
-	const unsigned* p = reinterpret_cast< const unsigned* >( &v );
-	return *p % m;
+	return std::bit_cast< std::uint32_t >( v ) % m;	// float のビットの並びを、そのまま 32 ビットの数として使う
 }
 
 template<> inline unsigned Hash< double >::value( const double& v, unsigned m ) const {
-	const unsigned* p = reinterpret_cast< const unsigned* >( &v );
-	unsigned h = p[ 0 ] * 137 + p[ 1 ];
+	constexpr int kHalfBits = 32;	// 64 ビットを下と上の 32 ビットに分けて混ぜる
+	const std::uint64_t bits = std::bit_cast< std::uint64_t >( v );
+	const std::uint32_t low = static_cast< std::uint32_t >( bits );
+	const std::uint32_t high = static_cast< std::uint32_t >( bits >> kHalfBits );
+	unsigned h = low * 137 + high;
 	h %= m;
 	return h;
 }

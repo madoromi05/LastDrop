@@ -8,10 +8,11 @@ namespace{
 	const int kStageCount = 5;	// 段階の数（Done は数えない）。形と絵を読む段階は、読み終えたファイルの割合で棒を進める
 }
 
-GameLoader::GameLoader( GameWorld* world, const MeshCache* meshes, int escapeCarSpot ) :
+GameLoader::GameLoader( GameWorld* world, const MeshCache* meshes, int escapeCarSpot, const PlayerStart& playerStart ) :
 	mWorld( world ),
 	mMeshes( meshes ),
 	mEscapeCarSpot( escapeCarSpot ),
+	mPlayerStart( playerStart ),
 	mStage( Stage::Meshes ) {
 	ASSERT( world && meshes && "GameLoader : an argument is null." );
 }
@@ -36,7 +37,7 @@ bool GameLoader::advance( bool meshesReady ) {
 		mStage = Stage::Actors;
 		break;
 	case Stage::Actors:
-		mWorld->placeActors( mEscapeCarSpot );
+		mWorld->placeActors( mPlayerStart );
 		mStage = Stage::Done;
 		break;
 	case Stage::Done:

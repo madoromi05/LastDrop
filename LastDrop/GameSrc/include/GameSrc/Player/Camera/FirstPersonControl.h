@@ -25,9 +25,9 @@ struct GameSettings;
 //   readInput（1回の描画につき1回）→ command を使ってキャラを動かす → consumePressed・updateViewEffects（update のたび）→ placeCamera（描く前）
 class FirstPersonControl{
 public:
-	// startYaw: 始めに見る水平の向き（度。FirstPersonCamera::yaw と同じ約束）。キャラの向いている方を渡す
+	// startYaw・startPitch: 始めに見る向き（度。FirstPersonCamera::yaw・pitch と同じ約束）。startYaw はキャラの向いている方を渡す
 	// settings: 視点の感度を毎回読む（設定画面で変えたらすぐ効く）。所有権は受け取らない。nullptr 不可。これより長く生きていること
-	FirstPersonControl( float startYaw, const GameSettings* settings );
+	FirstPersonControl( float startYaw, float startPitch, const GameSettings* settings );
 	// シーンを抜けたらカーソルを返す（隠れたまま・閉じ込められたままにしない）
 	~FirstPersonControl();
 	FirstPersonControl( const FirstPersonControl& ) = delete;

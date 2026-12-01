@@ -24,6 +24,7 @@ public:
 	void postUpdate();
 	static void create();
 	static void destroy();
+	[[noreturn]] static void exitWithError( const wchar_t* message );	// message を知らせて、その場でゲームを終える。遊ぶのに要るファイルが無いときに使う
 };
 }
 

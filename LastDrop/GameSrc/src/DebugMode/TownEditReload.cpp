@@ -12,9 +12,9 @@ TownEditReload::TownEditReload() :
 	mCarSpot( TownMap::kNoEscapeCarSpot ) {	// まだ何も頼んでいない
 }
 
-void TownEditReload::begin( RaidRecord* record, DayCondition condition, int carSpot ) {
+void TownEditReload::begin( RaidRecord* record, DayCondition condition, int carSpot, const std::optional< PlayerStart >& playerStart ) {
 	ASSERT( record && !mPending && "TownEditReload::begin : no record, or already waiting for the reload." );
-	record->overrideNextRaid( condition, carSpot );
+	record->overrideNextRaid( condition, carSpot, playerStart );
 	mCarSpot = carSpot;
 	mPending = true;
 }

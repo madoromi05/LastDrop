@@ -6,6 +6,7 @@
 
 #include <cstring> //sprintfなどなど。使いたくないが仕方ない
 #include <cstdio>
+#include <cstdint> //固定幅の整数型の別名だけで、中で new しない
 #include <locale>
 #include "GameLib/GameLib.h"
 #include "GameLib/Base/MemoryManager.h"
@@ -26,52 +27,49 @@ namespace GameLib{
 namespace{ //ある程度安定動作するまではずしておく。デバグしにくくて仕方ない
 
 
-//型別名。コードを短くしたい
-typedef unsigned U4; //バイト無符号別名
-typedef unsigned short U2; //2バイト無符号別名
 
 //設定定数群
-const U4 MAX_NORMAL_BLOCK_SIZE = 128 * 1024;				//これ以上はVirtualAllocで直接確保
-const U4 HEAP_REGION_SIZE_BIT = 24;							//OSから一気にせしめる領域サイズ(例えば20で1MB, 24で16MB)
-const U4 ALIGN = 8;											//アラインサイズ4,8,16あたりから選ぼう。4を選ぶ時はdoubleがないことを保障すること
-const U4 HEAP_REGION_SIZE = ( 1 << HEAP_REGION_SIZE_BIT );	//導出定数群
-const U4 TABLE_NUMBER = ( HEAP_REGION_SIZE_BIT - 3 ) * 4;	//空きリスト箱の数(4ごとに倍になるのでサイズビット数の4倍だが、4,8,12,16と始まるため、いろいろあって-3)
+const std::uint32_t MAX_NORMAL_BLOCK_SIZE = 128 * 1024;				//これ以上はVirtualAllocで直接確保
+const std::uint32_t HEAP_REGION_SIZE_BIT = 24;							//OSから一気にせしめる領域サイズ(例えば20で1MB, 24で16MB)
+const std::uint32_t ALIGN = 8;											//アラインサイズ4,8,16あたりから選ぼう。4を選ぶ時はdoubleがないことを保障すること
+const std::uint32_t HEAP_REGION_SIZE = ( 1 << HEAP_REGION_SIZE_BIT );	//導出定数群
+const std::uint32_t TABLE_NUMBER = ( HEAP_REGION_SIZE_BIT - 3 ) * 4;	//空きリスト箱の数(4ごとに倍になるのでサイズビット数の4倍だが、4,8,12,16と始まるため、いろいろあって-3)
 
 //ブロックフラグ
 /*
 でかいブロックかを知りたいのは、解放時。解放するときだから、使用中に決まっている
 一方、空かどうかを知りたいのはHeap内とわかってからだから、同じビットを使いまわす
 */
-const U4 FLAG_LARGE_BLOCK = ( 1 << 0 ); //でかいブロックです
-const U4 FLAG_EMPTY = ( 1 << 0 ); //空いてます
-const U4 FLAG_PREV_EMPTY = ( 1 << 1 ); //前のブロックは空きです
-const U4 SIZE_MASK = ~( FLAG_PREV_EMPTY | FLAG_EMPTY );
+const std::uint32_t FLAG_LARGE_BLOCK = ( 1 << 0 ); //でかいブロックです
+const std::uint32_t FLAG_EMPTY = ( 1 << 0 ); //空いてます
+const std::uint32_t FLAG_PREV_EMPTY = ( 1 << 1 ); //前のブロックは空きです
+const std::uint32_t SIZE_MASK = ~( FLAG_PREV_EMPTY | FLAG_EMPTY );
 
 #ifdef USE_DEBUG_INFO
 //ファイル名ハッシュ
 /*
 デバグ情報用のファイル名は、グローバル変数にまとめて置いておく。4バイトを惜しんだためだ
 */
-const U2 FILE_INDEX_MAX = 65521; //65536以下最大の素数
-const U2 FILE_INDEX_UNKNOWN = FILE_INDEX_MAX - 1;
+const std::uint16_t FILE_INDEX_MAX = 65521; //65536以下最大の素数
+const std::uint16_t FILE_INDEX_UNKNOWN = FILE_INDEX_MAX - 1;
 const char* gFileNames[ FILE_INDEX_MAX ];
 
-U2 getFileNameIndex( const char* p ){
+std::uint16_t getFileNameIndex( const char* p ){
 	if ( !p ){
 		return FILE_INDEX_UNKNOWN;
 	}
 	//ハッシュ値計算
 	ptrdiff_t address = p - static_cast< const char* >( 0 );
-	U2 h = static_cast< U2 >( address % FILE_INDEX_MAX );
+	std::uint16_t h = static_cast< std::uint16_t >( address % FILE_INDEX_MAX );
 	//ハッシュ値を添え字の初期値としてインデクスゲット
-	for ( U2 i = h; i < FILE_INDEX_UNKNOWN; ++i ){
+	for ( std::uint16_t i = h; i < FILE_INDEX_UNKNOWN; ++i ){
 		if ( !gFileNames[ i ] || ( gFileNames[ i ] == p ) ){
 			gFileNames[ i ] = p;
 			return i;
 		}
 	}
 	//こっちに来るようだと相当終わってる。たぶん満足な速度では動かない
-	for ( U2 i = 0; i < h; ++i ){
+	for ( std::uint16_t i = 0; i < h; ++i ){
 		if ( !gFileNames[ i ] || ( gFileNames[ i ] == p ) ){
 			gFileNames[ i ] = p;
 			return i;
@@ -93,13 +91,13 @@ template< class T > inline T* cast( void* p, int offsetInByte ){
 }
 
 //アドレス差ゲット
-template< class A, class B > inline U4 diff( A* p0, B* p1 ){
+template< class A, class B > inline std::uint32_t diff( A* p0, B* p1 ){
 	ptrdiff_t t = ptr( p0 ) - ptr( p1 );
-	return static_cast< U4 >( t );
+	return static_cast< std::uint32_t >( t );
 }
 
 //ポインタをアライン
-template< class T > inline T* align( T* p, U4 n ){
+template< class T > inline T* align( T* p, std::uint32_t n ){
 	ptrdiff_t n2 = static_cast<ptrdiff_t>(n - 1);
 	ptrdiff_t address = ptr( p ) - static_cast< char* >( 0 );
 	address += n2;
@@ -108,7 +106,7 @@ template< class T > inline T* align( T* p, U4 n ){
 }
 
 //整数をアライン
-inline U4 align( U4 size, U4 n ){
+inline std::uint32_t align( std::uint32_t size, std::uint32_t n ){
 	size += n - 1;
 	size &= ~( n - 1 );
 	return size;
@@ -116,7 +114,7 @@ inline U4 align( U4 size, U4 n ){
 
 #ifdef _WIN32
 //OSからアラインされたメモリをもらう
-void* allocateAlignedMemory( void** originalPointer, U4 size, U4 alignSize ){
+void* allocateAlignedMemory( void** originalPointer, std::uint32_t size, std::uint32_t alignSize ){
 	//2倍アドレスを予約
 	void* reserved = VirtualAlloc( NULL, size*2, MEM_RESERVE, PAGE_NOACCESS );
 	STRONG_ASSERT( reserved && "MemoryManager : Address Space Full!" );
@@ -131,8 +129,8 @@ void* allocateAlignedMemory( void** originalPointer, U4 size, U4 alignSize ){
 }
 
 //OSからメモリをもらう。アライン不要
-void* allocateMemory( U4 size ){
-	U4 alignedSize = align( size, 64 * 1024 );
+void* allocateMemory( std::uint32_t size ){
+	std::uint32_t alignedSize = align( size, 64 * 1024 );
 	void* p = VirtualAlloc( NULL, alignedSize , MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE );
 	STRONG_ASSERT( p && "MemoryManager : No Memory!" );
 #ifndef NDEBUG //埋め
@@ -176,13 +174,13 @@ struct Lock{
 	LONG mLock;
 };
 
-U4 getBitNumber( U4 a ){
+std::uint32_t getBitNumber( std::uint32_t a ){
 	//二分検索でビット数を確定
-	U4 first = 0;
-	U4 last = HEAP_REGION_SIZE_BIT;
+	std::uint32_t first = 0;
+	std::uint32_t last = HEAP_REGION_SIZE_BIT;
 	while ( last >= first + 2 ){ //差が2以上あれば繰り返す
-		U4 middle = ( first + last ) / 2;
-		U4 middleV = ( 1 << middle ) - 1;
+		std::uint32_t middle = ( first + last ) / 2;
+		std::uint32_t middleV = ( 1 << middle ) - 1;
 		if ( middleV < a ){
 			first = middle;
 		}else if ( middleV > a ){
@@ -194,19 +192,19 @@ U4 getBitNumber( U4 a ){
 	return last;	//差が0か1になっているので、lastを返す
 }
 
-inline U4 getHeadIndex( U4 size ){
-	U4 r;
+inline std::uint32_t getHeadIndex( std::uint32_t size ){
+	std::uint32_t r;
 	//テーブルは
 	//最初の8個は4i。(0,4,8...)。切捨て
 	//そこから上は32,40,48,56のように4つごとに倍
 	if ( size <= 32 ){	//32バイトまでは線形。4,8,12...と並ぶ
 		r = size >> 2;
 	}else{
-		U4 bits = getBitNumber( size );	//まずsizeが何ビットの数なのかを確定させる
+		std::uint32_t bits = getBitNumber( size );	//まずsizeが何ビットの数なのかを確定させる
 		//4bitの数なら、[2bit*5, 2bit*8)の範囲にある
 		//8-9,10-11,12-13,14-15のどの範囲かは、12ビット目、つまり2と4の位を見ればいい
 		//4bitの数なら1bit右シフトして0-7にし、この下位2bitを見る
-		U4 idx = ( size >> ( bits - 3 ) ) & 0x3;
+		std::uint32_t idx = ( size >> ( bits - 3 ) ) & 0x3;
 		r = ( bits - 4 ) * 4 + idx;
 	}
 	return r;
@@ -219,20 +217,20 @@ public:
 	mReserved( reserved ),
 	mNext( 0 ),
 	mLock( false ){
-		U4 body = align( sizeof( Heap ) + VACANT_HEADER_SIZE - 4, ALIGN ) - VACANT_HEADER_SIZE;	//最初のでかいブロックを作る。-4はprevSize分ケチってる。最初のブロックより前なんてないからだ
-		U4 bodySize = HEAP_REGION_SIZE - body - 8;												//8バイト減らすのは、次のブロックに無理やり書き込む4バイトと、フラグをセットする次の4倍バイトの分
+		std::uint32_t body = align( sizeof( Heap ) + VACANT_HEADER_SIZE - 4, ALIGN ) - VACANT_HEADER_SIZE;	//最初のでかいブロックを作る。-4はprevSize分ケチってる。最初のブロックより前なんてないからだ
+		std::uint32_t bodySize = HEAP_REGION_SIZE - body - 8;												//8バイト減らすのは、次のブロックに無理やり書き込む4バイトと、フラグをセットする次の4倍バイトの分
 
 		//リンク初期化
 		for ( int i = 0; i < TABLE_NUMBER; ++i ){
-			U4 headAddr = diff( mHeads[ i ], this );
-			U4* head = mHeads[ i ];
+			std::uint32_t headAddr = diff( mHeads[ i ], this );
+			std::uint32_t* head = mHeads[ i ];
 			head[ PREV_SIZE ] = head[ SIZE ] = 0xffffffff; //誰も見ないところなので死にそうな数を入れておく
 			head[ NEXT ] = head[ PREV ] = headAddr; //ループ
 		}
 		//最初のバッファをリストに挿入
 		insertToList( body, bodySize );
 		setEmptySize( body, bodySize );
-		U4 next = body + bodySize;
+		std::uint32_t next = body + bodySize;
 		setPrevEmptyFlag( next, bodySize );
 #ifdef STRONG_DEBUG
 check();
@@ -246,20 +244,20 @@ check();
 		new( r ) Heap( reserved );
 		return r;
 	}
-	void removeFromList( U4 addr ){
+	void removeFromList( std::uint32_t addr ){
 		if ( getSize( addr ) >= VACANT_HEADER_SIZE ){ //サイズが足りてないものは遅延開放中
-			U4 next = getNext( addr );
-			U4 prev = getPrev( addr );
+			std::uint32_t next = getNext( addr );
+			std::uint32_t prev = getPrev( addr );
 			setPrev( next, prev );
 			setNext( prev, next );
 		}
 	}
-	void insertToList( U4 addr, U4 size ){
+	void insertToList( std::uint32_t addr, std::uint32_t size ){
 		STRONG_ASSERT( addr < 0xfffff8 );
-		U4 index = getHeadIndex( size - OCCUPYED_HEADER_SIZE + 4 );//ヘッダ分引いて、4バイトのブロックに食い込むので、このサイズが正味
+		std::uint32_t index = getHeadIndex( size - OCCUPYED_HEADER_SIZE + 4 );//ヘッダ分引いて、4バイトのブロックに食い込むので、このサイズが正味
 		//新しいリストに差し込む。先頭に挿入
-		U4 first = mHeads[ index ][ NEXT ];
-		U4 last = getPrev( first );
+		std::uint32_t first = mHeads[ index ][ NEXT ];
+		std::uint32_t last = getPrev( first );
 
 		setNext( last, addr );
 		setPrev( addr, last );
@@ -268,24 +266,24 @@ check();
 	}
 
 #ifdef USE_DEBUG_INFO
-	void* allocate( U4 size, U4 debugInfo ){
+	void* allocate( std::uint32_t size, std::uint32_t debugInfo ){
 #else
-	void* allocate( U4 size ){
+	void* allocate( std::uint32_t size ){
 #endif
 #ifdef STRONG_DEBUG
 check();
 #endif
 		void* r = 0;
-		U4 headIndex = getHeadIndex( size ) + 1; //このサイズが十分に入る箱が欲しいので、+1する必要がある
-		for ( U4 i = headIndex; i < TABLE_NUMBER; ++i ){
-			U4 head = diff( mHeads[ i ], this );
-			U4 current = mHeads[ i ][ NEXT ];
+		std::uint32_t headIndex = getHeadIndex( size ) + 1; //このサイズが十分に入る箱が欲しいので、+1する必要がある
+		for ( std::uint32_t i = headIndex; i < TABLE_NUMBER; ++i ){
+			std::uint32_t head = diff( mHeads[ i ], this );
+			std::uint32_t current = mHeads[ i ][ NEXT ];
 			if ( current != head ){
-				U4 currentSizeWithFlag = getSize( current );
-				U4 currentSize = currentSizeWithFlag & SIZE_MASK;
-				U4 next = current + currentSize;
-				U4 user = ( next + 4 - size ) & ~( ALIGN - 1 );	//8バイトアラインした戻りアドレスを計算(+4は次のヘッダの最初4バイトを破壊する気だから)
-				U4 newBlock = user - OCCUPYED_HEADER_SIZE;		//そこから使用中ヘッダサイズを引いたのがブロック先頭アドレス
+				std::uint32_t currentSizeWithFlag = getSize( current );
+				std::uint32_t currentSize = currentSizeWithFlag & SIZE_MASK;
+				std::uint32_t next = current + currentSize;
+				std::uint32_t user = ( next + 4 - size ) & ~( ALIGN - 1 );	//8バイトアラインした戻りアドレスを計算(+4は次のヘッダの最初4バイトを破壊する気だから)
+				std::uint32_t newBlock = user - OCCUPYED_HEADER_SIZE;		//そこから使用中ヘッダサイズを引いたのがブロック先頭アドレス
 				//このブロックのヘッダ分以上のこるのであれば、分割
 				if ( newBlock >= current + VACANT_HEADER_SIZE ){
 					removeFromList( current );				//まずリストから外す
@@ -320,7 +318,7 @@ check();
 #ifndef NDEBUG //デバグ用塗りつぶし
 				memset( r, 0xfb, size ); //未使用はfb
 				char* paddingBegin = ptr( r ) + size;
-				U4 paddingSize = next + 4 - user - size; //+4ははみだす分
+				std::uint32_t paddingSize = next + 4 - user - size; //+4ははみだす分
 				memset( paddingBegin, 0xf9, paddingSize ); //使用禁止領域はf9
 #endif
 				break; //確保終了
@@ -332,22 +330,22 @@ check();
 #ifdef STRONG_DEBUG
 check();
 #endif
-		U4 addr = diff( p, this ) - OCCUPYED_HEADER_SIZE;
-		U4 sizeWithFlag = getSize( addr );
+		std::uint32_t addr = diff( p, this ) - OCCUPYED_HEADER_SIZE;
+		std::uint32_t sizeWithFlag = getSize( addr );
 		//削除は、まず前後との融合が可能かどうかを調べる
 		bool prevIsEmpty = ( ( sizeWithFlag & FLAG_PREV_EMPTY ) != 0 );
-		U4 size = ( sizeWithFlag & SIZE_MASK );
-		U4 next = addr + size;
+		std::uint32_t size = ( sizeWithFlag & SIZE_MASK );
+		std::uint32_t next = addr + size;
 #ifndef NDEBUG 
 		//付近の整合性チェック
 		if ( prevIsEmpty ){
-			U4 prevSize = getPrevSize( addr );
-			U4 prev = addr - prevSize;
-			U4 prevSizeWithFlag = getSize( prev );
+			std::uint32_t prevSize = getPrevSize( addr );
+			std::uint32_t prev = addr - prevSize;
+			std::uint32_t prevSizeWithFlag = getSize( prev );
 			STRONG_ASSERT( prevSizeWithFlag & FLAG_EMPTY );
 			STRONG_ASSERT( prevSize == ( prevSizeWithFlag & SIZE_MASK ) );
 		}
-		U4 nextSizeWithFlagDebug = getSize( next );
+		std::uint32_t nextSizeWithFlagDebug = getSize( next );
 		STRONG_ASSERT( !( nextSizeWithFlagDebug & FLAG_PREV_EMPTY ) ); //使ってるんだから空いてるわけないです
 
 		//解放済みマークで塗りつぶし
@@ -356,13 +354,13 @@ check();
 			memset( p, 0xfd, fillSize ); //使用済みはfb
 		}
 #endif
-		U4 nextSizeWithFlag = getSize( next );
+		std::uint32_t nextSizeWithFlag = getSize( next );
 		bool nextIsEmpty = ( ( nextSizeWithFlag & FLAG_EMPTY ) != 0 );
-		U4 nextSize = ( nextSizeWithFlag & SIZE_MASK );
+		std::uint32_t nextSize = ( nextSizeWithFlag & SIZE_MASK );
 
 		if ( prevIsEmpty ){ //前が空いてる
-			U4 prevSize = getPrevSize( addr );
-			U4 prev = addr - prevSize;
+			std::uint32_t prevSize = getPrevSize( addr );
+			std::uint32_t prev = addr - prevSize;
 			if ( nextIsEmpty ){ //次も空いてる
 				//前後とも一回外して、
 				removeFromList( prev );
@@ -372,7 +370,7 @@ check();
 				setEmptySize( prev, prevSize );
 				insertToList( prev, prevSize );
 				//次のブロックに空いていることを伝える
-				U4 nextNext = prev + prevSize;
+				std::uint32_t nextNext = prev + prevSize;
 				setPrevEmptyFlag( nextNext, prevSize );
 #ifdef STRONG_DEBUG
 check();
@@ -396,7 +394,7 @@ check();
 				setEmptySize( addr, size );
 				insertToList( addr, size );
 				//次のブロックに空いているサイズを伝える
-				U4 nextNext = addr + size;
+				std::uint32_t nextNext = addr + size;
 				setPrevSize( nextNext, size );
 #ifdef STRONG_DEBUG
 check();
@@ -420,43 +418,43 @@ check();
 		２．リンク昇順のチェック。空いているか。サイズは適正か
 		３．リンク降順のチェック。空いているか。サイズは適正か
 		*/
-		U4 begin = align( sizeof( Heap ) + VACANT_HEADER_SIZE - 4, ALIGN ) - VACANT_HEADER_SIZE;
-		U4 current = begin;
-		U4 prevSizeCheck = 0;
+		std::uint32_t begin = align( sizeof( Heap ) + VACANT_HEADER_SIZE - 4, ALIGN ) - VACANT_HEADER_SIZE;
+		std::uint32_t current = begin;
+		std::uint32_t prevSizeCheck = 0;
 		bool prevIsEmpty = false;
-		U4 end = HEAP_REGION_SIZE - OCCUPYED_HEADER_SIZE; //ここより前だろ。でないとヘッダがはいらん
+		std::uint32_t end = HEAP_REGION_SIZE - OCCUPYED_HEADER_SIZE; //ここより前だろ。でないとヘッダがはいらん
 		while ( current < end ){
-			U4 sizeWithFlag = getSize( current );
+			std::uint32_t sizeWithFlag = getSize( current );
 			if ( sizeWithFlag & FLAG_PREV_EMPTY ){
 				STRONG_ASSERT( prevIsEmpty );
-				U4 prevSize = getPrevSize( current );
+				std::uint32_t prevSize = getPrevSize( current );
 				STRONG_ASSERT( prevSize == prevSizeCheck );
 			}
 			prevIsEmpty = ( sizeWithFlag & FLAG_EMPTY ) ? true : false;
-			U4 size = sizeWithFlag & SIZE_MASK;
+			std::uint32_t size = sizeWithFlag & SIZE_MASK;
 			current += size;
 			prevSizeCheck = size;
 		}
-		for ( U4 i = 0; i < TABLE_NUMBER; ++i ){
-			U4 head = diff( mHeads[ i ], this );
-			U4 current;
+		for ( std::uint32_t i = 0; i < TABLE_NUMBER; ++i ){
+			std::uint32_t head = diff( mHeads[ i ], this );
+			std::uint32_t current;
 			//リンク昇順チェック
 			current = mHeads[ i ][ NEXT ];
 			while ( current != head ){
-				U4 sizeWithFlag = getSize( current );
+				std::uint32_t sizeWithFlag = getSize( current );
 				STRONG_ASSERT( sizeWithFlag & FLAG_EMPTY ); //空いてるはずだろ
-				U4 size = sizeWithFlag & SIZE_MASK;
-				U4 idx = getHeadIndex( size - OCCUPYED_HEADER_SIZE + 4 );//ヘッダ分引いて、4バイトのブロックに食い込むので、このサイズが正味
+				std::uint32_t size = sizeWithFlag & SIZE_MASK;
+				std::uint32_t idx = getHeadIndex( size - OCCUPYED_HEADER_SIZE + 4 );//ヘッダ分引いて、4バイトのブロックに食い込むので、このサイズが正味
 				STRONG_ASSERT( idx == i );
 				current = getNext( current );
 			}
 			//リンク降順チェック
 			current = mHeads[ i ][ PREV ];
 			while ( current != head ){
-				U4 sizeWithFlag = getSize( current );
+				std::uint32_t sizeWithFlag = getSize( current );
 				STRONG_ASSERT( sizeWithFlag & FLAG_EMPTY ); //空いてるはずだろ
-				U4 size = sizeWithFlag & SIZE_MASK;
-				U4 idx = getHeadIndex( size - OCCUPYED_HEADER_SIZE + 4 );//ヘッダ分引いて、4バイトのブロックに食い込むので、このサイズが正味
+				std::uint32_t size = sizeWithFlag & SIZE_MASK;
+				std::uint32_t idx = getHeadIndex( size - OCCUPYED_HEADER_SIZE + 4 );//ヘッダ分引いて、4バイトのブロックに食い込むので、このサイズが正味
 				STRONG_ASSERT( idx == i );
 				current = getPrev( current );
 			}
@@ -464,20 +462,20 @@ check();
 	}
 	void write( FILE* fp ){
 		char str[ 8192 ];
-		U4 begin = align( sizeof( Heap ) + VACANT_HEADER_SIZE - 4, ALIGN ) - VACANT_HEADER_SIZE;
-		U4 current = begin;
-		U4 end = HEAP_REGION_SIZE - OCCUPYED_HEADER_SIZE; //ここより前だろ。でないとヘッダがはいらん
+		std::uint32_t begin = align( sizeof( Heap ) + VACANT_HEADER_SIZE - 4, ALIGN ) - VACANT_HEADER_SIZE;
+		std::uint32_t current = begin;
+		std::uint32_t end = HEAP_REGION_SIZE - OCCUPYED_HEADER_SIZE; //ここより前だろ。でないとヘッダがはいらん
 		while ( current < end ){
-			U4 sizeWithFlag = getSize( current );
-			U4 size = sizeWithFlag & SIZE_MASK;
+			std::uint32_t sizeWithFlag = getSize( current );
+			std::uint32_t size = sizeWithFlag & SIZE_MASK;
 			if ( !( sizeWithFlag & FLAG_EMPTY ) ){
 #ifdef USE_DEBUG_INFO
-				U4 debugInfo = getDebugInfo( current );
+				std::uint32_t debugInfo = getDebugInfo( current );
 				const char* filename = gFileNames[ debugInfo & 0xffff ];
-				U4 line = debugInfo >> 16;
+				std::uint32_t line = debugInfo >> 16;
 #else
 				const char* filename = 0;
-				U4 line = 0;
+				std::uint32_t line = 0;
 #endif
 				if ( !filename ){
 					filename = "unknown";
@@ -520,78 +518,78 @@ check();
 		HEADER_MAX = 4,
 	};
 #ifdef USE_DEBUG_INFO
-	static const U4 OCCUPYED_HEADER_SIZE = 12;
+	static const std::uint32_t OCCUPYED_HEADER_SIZE = 12;
 #else
-	static const U4 OCCUPYED_HEADER_SIZE = 8;
+	static const std::uint32_t OCCUPYED_HEADER_SIZE = 8;
 #endif
-	static const U4 VACANT_HEADER_SIZE = 16;
+	static const std::uint32_t VACANT_HEADER_SIZE = 16;
 	//こまごまとしたヘッダ操作関数群
-	void setNext( U4 addr, U4 target ){
-		( cast< U4 >( this, addr ) )[ NEXT ] = target;
+	void setNext( std::uint32_t addr, std::uint32_t target ){
+		( cast< std::uint32_t >( this, addr ) )[ NEXT ] = target;
 	}
-	void setPrev( U4 addr, U4 target ){
-		( cast< U4 >( this, addr ) )[ PREV ] = target;
+	void setPrev( std::uint32_t addr, std::uint32_t target ){
+		( cast< std::uint32_t >( this, addr ) )[ PREV ] = target;
 	}
-	void setSize( U4 addr, U4 size ){
-		( cast< U4 >( this, addr ) )[ SIZE ] = size;
+	void setSize( std::uint32_t addr, std::uint32_t size ){
+		( cast< std::uint32_t >( this, addr ) )[ SIZE ] = size;
 	}
-	void setEmptySize( U4 addr, U4 size ){
-		( cast< U4 >( this, addr ) )[ SIZE ] = size | FLAG_EMPTY;
+	void setEmptySize( std::uint32_t addr, std::uint32_t size ){
+		( cast< std::uint32_t >( this, addr ) )[ SIZE ] = size | FLAG_EMPTY;
 	}
-	void setPrevSize( U4 addr, U4 size ){
-		( cast< U4 >( this, addr ) )[ PREV_SIZE ] = size;
+	void setPrevSize( std::uint32_t addr, std::uint32_t size ){
+		( cast< std::uint32_t >( this, addr ) )[ PREV_SIZE ] = size;
 	}
-	void setPrevEmptyFlag( U4 addr, U4 prevSize ){
-		U4* p4 = cast< U4 >( this, addr );
+	void setPrevEmptyFlag( std::uint32_t addr, std::uint32_t prevSize ){
+		std::uint32_t* p4 = cast< std::uint32_t >( this, addr );
 		p4[ SIZE ] |= FLAG_PREV_EMPTY;
 		p4[ PREV_SIZE ] = prevSize;
 	}
-	void setEmptyFlag( U4 addr ){
-		( cast< U4 >( this, addr ) )[ SIZE ] |= FLAG_EMPTY;
+	void setEmptyFlag( std::uint32_t addr ){
+		( cast< std::uint32_t >( this, addr ) )[ SIZE ] |= FLAG_EMPTY;
 	}
-	void resetEmptyFlag( U4 addr ){
-		( cast< U4 >( this, addr ) )[ SIZE ] &= ~FLAG_EMPTY;
+	void resetEmptyFlag( std::uint32_t addr ){
+		( cast< std::uint32_t >( this, addr ) )[ SIZE ] &= ~FLAG_EMPTY;
 	}
-	void resetPrevEmptyFlag( U4 addr ){
-		( cast< U4 >( this, addr ) )[ SIZE ] &= ~FLAG_PREV_EMPTY;
+	void resetPrevEmptyFlag( std::uint32_t addr ){
+		( cast< std::uint32_t >( this, addr ) )[ SIZE ] &= ~FLAG_PREV_EMPTY;
 	}
-	U4 getSize( U4 addr ){
-		return ( cast< U4 >( this, addr ) )[ SIZE ];
+	std::uint32_t getSize( std::uint32_t addr ){
+		return ( cast< std::uint32_t >( this, addr ) )[ SIZE ];
 	}
-	U4 getPrevSize( U4 addr ){
-		return ( cast< U4 >( this, addr ) )[ PREV_SIZE ];
+	std::uint32_t getPrevSize( std::uint32_t addr ){
+		return ( cast< std::uint32_t >( this, addr ) )[ PREV_SIZE ];
 	}
-	U4 getNext( U4 addr ){
-		return ( cast< U4 >( this, addr ) )[ NEXT ];
+	std::uint32_t getNext( std::uint32_t addr ){
+		return ( cast< std::uint32_t >( this, addr ) )[ NEXT ];
 	}
-	U4 getPrev( U4 addr ){
-		return ( cast< U4 >( this, addr ) )[ PREV ];
+	std::uint32_t getPrev( std::uint32_t addr ){
+		return ( cast< std::uint32_t >( this, addr ) )[ PREV ];
 	}
 #ifdef USE_DEBUG_INFO
-	void setDebugInfo( U4 addr, U4 debugInfo ){
-		( cast< U4 >( this, addr ) )[ DEBUG_INFO ] = debugInfo;
+	void setDebugInfo( std::uint32_t addr, std::uint32_t debugInfo ){
+		( cast< std::uint32_t >( this, addr ) )[ DEBUG_INFO ] = debugInfo;
 	}
-	U4 getDebugInfo( U4 addr ){
-		return ( cast< U4 >( this, addr ) )[ DEBUG_INFO ];
+	std::uint32_t getDebugInfo( std::uint32_t addr ){
+		return ( cast< std::uint32_t >( this, addr ) )[ DEBUG_INFO ];
 	}
 #endif
 	void* mReserved; //予約領域ポインタ
 	Heap* mNext; //次のヒープ
-	U4 mHeads[ TABLE_NUMBER ][ HEADER_MAX ]; //サイズごとの空きリスト
+	std::uint32_t mHeads[ TABLE_NUMBER ][ HEADER_MAX ]; //サイズごとの空きリスト
 	Lock mLock;
 };
 
 class Impl{
 public:
 #ifdef USE_DEBUG_INFO
-	void* allocate( size_t sizeOrig, U4 debugInfo = FILE_INDEX_UNKNOWN ){
+	void* allocate( size_t sizeOrig, std::uint32_t debugInfo = FILE_INDEX_UNKNOWN ){
 #else
 	void* allocate( size_t sizeOrig ){
 #endif
 #ifdef _WIN64
 		STRONG_ASSERT( sizeOrig <= 0xffffffff && "allocation over 4GB is forbidden" );
 #endif
-		U4 size = static_cast< U4 >( sizeOrig );	//4GB以上の
+		std::uint32_t size = static_cast< std::uint32_t >( sizeOrig );	//4GB以上の
 		void* r = 0;								//戻り値
 		//sizeが限界を超えている。専用ブロックを用意
 		if ( size > MAX_NORMAL_BLOCK_SIZE ){
@@ -681,17 +679,17 @@ STRONG_ASSERT( r && "BUG!" ); //ここはありえない。バグだ
 			void* block = begin;
 			do{
 #ifdef USE_DEBUG_INFO
-				U4 debugInfo = getLbDebugInfo( block );
+				std::uint32_t debugInfo = getLbDebugInfo( block );
 				const char* filename = gFileNames[ debugInfo & 0xffff ];
-				U4 line = debugInfo >> 16;
+				std::uint32_t line = debugInfo >> 16;
 #else
 				const char* filename = 0;
-				U4 line = 0;
+				std::uint32_t line = 0;
 #endif
 				if ( !filename ){
 					filename = "unknown";
 				}
-				U4 size = getLbSize( block );
+				std::uint32_t size = getLbSize( block );
 				l = sprintf_s( 
 					str, 
 					8192,
@@ -763,16 +761,16 @@ private:
 		return reinterpret_cast< Heap* >( address );
 	}
 #ifdef USE_DEBUG_INFO
-	void* allocateLb( U4 size, U4 debugInfo ){
+	void* allocateLb( std::uint32_t size, std::uint32_t debugInfo ){
 #else
-	void* allocateLb( U4 size ){
+	void* allocateLb( std::uint32_t size ){
 #endif
 #ifdef STRONG_DEBUG
 checkLb();
 #endif
 		size = align( size, 8 );	//サイズの下位2ビットを0にするためにアライン
 		//ヘッダサイズ計算。ポインタ三つとU4二つ
-		U4 alignedHeaderSize = align( LB_HEADER_SIZE, ALIGN );
+		std::uint32_t alignedHeaderSize = align( LB_HEADER_SIZE, ALIGN );
 		void* p = allocateMemory( size + alignedHeaderSize );
 
 		//ユーザに返すポインタ
@@ -834,40 +832,40 @@ checkLb();
 #endif
 		//メモリ解放
 		char* origP = ptr( p ) - LB_HEADER_SIZE;
-		U4 alignedHeaderSize = align( LB_HEADER_SIZE, ALIGN );
+		std::uint32_t alignedHeaderSize = align( LB_HEADER_SIZE, ALIGN );
 		origP -= alignedHeaderSize - LB_HEADER_SIZE; //アラインでずらしたなら、返却アドレスもずらす
 		deallocateMemory( origP );
 	}
 /* //大ブロックのレイアウト
 	void* next;
 	void* prev;
-	U4 size;
-	U4 debugInfo; //この直後をユーザに返す
+	std::uint32_t size;
+	std::uint32_t debugInfo; //この直後をユーザに返す
 */
 #ifdef USE_DEBUG_INFO
-	static const int DEBUG_INFO = sizeof( U4 );
-	static const int SIZE = DEBUG_INFO + sizeof( U4 );
+	static const int DEBUG_INFO = sizeof( std::uint32_t );
+	static const int SIZE = DEBUG_INFO + sizeof( std::uint32_t );
 #else
-	static const int SIZE = sizeof( U4 );
+	static const int SIZE = sizeof( std::uint32_t );
 #endif
 	static const int PREV = SIZE + sizeof( void* );
 	static const int NEXT = PREV + sizeof( void* );
 	static const int LB_HEADER_SIZE = NEXT;
 
 	static bool isLb( void* p ){//サイズは必ず4バイト前にある
-		U4* up = cast< U4 >( p, -SIZE );
+		std::uint32_t* up = cast< std::uint32_t >( p, -SIZE );
 		return ( *up & FLAG_LARGE_BLOCK );
 	}
 #ifdef USE_DEBUG_INFO
-	static U4 getLbDebugInfo( void* p ){
-		return *cast< U4 >( p, -DEBUG_INFO );
+	static std::uint32_t getLbDebugInfo( void* p ){
+		return *cast< std::uint32_t >( p, -DEBUG_INFO );
 	}
-	static void setLbDebugInfo( void* p, U4 di ){
-		*cast< U4 >( p, -DEBUG_INFO ) = di;
+	static void setLbDebugInfo( void* p, std::uint32_t di ){
+		*cast< std::uint32_t >( p, -DEBUG_INFO ) = di;
 	}
 #endif
-	static U4 getLbSize( void* p ){
-		return *cast< U4 >( p, -SIZE );
+	static std::uint32_t getLbSize( void* p ){
+		return *cast< std::uint32_t >( p, -SIZE );
 	}
 	static void* getLbPrev( void* p ){
 		return *cast< void* >( p, -PREV );
@@ -875,8 +873,8 @@ checkLb();
 	static void* getLbNext( void* p ){
 		return *cast< void* >( p, -NEXT );
 	}
-	static void setLbSize( void* p, U4 size ){
-		*cast< U4 >( p, -SIZE ) = size | FLAG_LARGE_BLOCK;
+	static void setLbSize( void* p, std::uint32_t size ){
+		*cast< std::uint32_t >( p, -SIZE ) = size | FLAG_LARGE_BLOCK;
 	}
 	static void setLbPrev( void* p, void* prev ){
 		*cast< void* >( p, -PREV ) = prev;

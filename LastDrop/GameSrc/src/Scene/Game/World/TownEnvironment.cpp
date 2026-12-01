@@ -1,6 +1,5 @@
 #include "GameSrc/Scene/Game/World/TownEnvironment.h"
 #include "GameSrc/Map/TownCache.h"
-#include "GameSrc/Map/TownEdits.h"
 #include "GameSrc/Map/NavMesh.h"
 #include "GameSrc/Map/TownVisibility.h"
 #include "GameSrc/World/GameObjectWorld.h"
@@ -8,9 +7,9 @@
 #include "GameLib/GameLib.h"
 #include "GameLib/Profiling/Profiler.h"
 
-TownEnvironment::TownEnvironment( MeshCache* meshes, TownCache* town, const TownEdits* edits, const PropFactory* props ) :
+TownEnvironment::TownEnvironment( MeshCache* meshes, TownCache* town, const TownLayout& layout, const PropFactory* props ) :
 	mTown( town ),
-	mMap( edits, townEditLimits() ),
+	mMap( layout ),
 	mBuilder( meshes, &mMap, props ),
 	mGround( meshes ),
 	mNavMesh( nullptr ),
@@ -18,9 +17,6 @@ TownEnvironment::TownEnvironment( MeshCache* meshes, TownCache* town, const Town
 	mEscapeCarSpot( 0 ),
 	mBuildingsEdited( false ) {
 	ASSERT( meshes && town && props && "TownEnvironment : an argument is null." );
-	for ( const std::string& warning : mMap.editWarnings() ) {
-		GameLib::cout << "TownEdit: " << warning.c_str() << GameLib::endl;	// 手直しのうち使わなかった行（出撃は止めない）
-	}
 }
 
 void TownEnvironment::build( CollisionWorld* collisionWorld, HitWorld* hitWorld, GameObjectWorld* objects, int escapeCarSpot, bool lampsLit ) {

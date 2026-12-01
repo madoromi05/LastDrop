@@ -3,6 +3,8 @@
 
 #include "GameLib/Base/RefString.h"
 
+#include <cstdint>
+
 namespace GameLib{
 
 class RefString;
@@ -19,10 +21,11 @@ public:
 	~IBinaryStream();
 	int read( char*, int size );	///戻り値は読めたバイト数
 	///各種組み込み整数型用のバージョン。成功失敗は引数に返るが、渡さなければ何もしない
-	int readInt( bool* succeeded = 0 );
-	unsigned readUnsigned( bool* succeeded = 0 );
-	short readShort( bool* succeeded = 0 );
-	unsigned short readUnsignedShort( bool* succeeded = 0 );
+	///ファイルの並びのバイト数で読むので固定幅。残りが足りなければ 0 を返し、位置は進めない
+	std::int32_t readInt( bool* succeeded = 0 );
+	std::uint32_t readUnsigned( bool* succeeded = 0 );
+	std::int16_t readShort( bool* succeeded = 0 );
+	std::uint16_t readUnsignedShort( bool* succeeded = 0 );
 	char readChar( bool* succeeded = 0 );
 	unsigned char readUnsignedChar( bool* succeeded = 0 );
 
@@ -31,6 +34,7 @@ public:
 	int position() const;
 	int size() const;
 private:
+	bool canRead( int byteNumber, bool* succeeded ) const;	// 今の位置から byteNumber バイト残っているか。succeeded があれば結果も入れる
 	const char* mBuffer;
 	int mSize;
 	int mPosition;

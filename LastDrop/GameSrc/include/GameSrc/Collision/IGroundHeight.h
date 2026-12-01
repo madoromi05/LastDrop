@@ -12,6 +12,10 @@ public:
 	// 足元から MoveHeight::kStepOver より上の面（歩いて越えられない高さ）は探さない。足元に面が無ければ false
 	// height: 出力先。nullptr 不可
 	virtual bool heightBelow( const GameLib::Math::Vector3& position, float* height ) const = 0;
+	// position の真上から見て、一番上にある面の高さを height に書いて true。position の高さ（y）は見ない
+	// heightBelow は足元の近くしか探さないので、高い所から落ちる先・地面より下から戻る先はこちらで聞く。そこに面が無ければ false
+	// height: 出力先。nullptr 不可
+	virtual bool surfaceHeight( const GameLib::Math::Vector3& position, float* height ) const = 0;
 };
 
 #endif

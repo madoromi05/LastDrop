@@ -1,6 +1,9 @@
 #ifndef INCLUDED_EDITOR_WINDOW_H
 #define INCLUDED_EDITOR_WINDOW_H
 
+#include "GameSrc/Player/PlayerStart.h"
+#include <optional>
+
 // 開発用のエディタの窓（F6 で開く。Debug・Profile ビルドだけ）
 // 画面の右端に上から下まで 1 枚出し、タブで欄を切り替える。画面は暗くせず、ゲームも止めない
 //   Debug ：確認用の切り替え（無敵・ゾンビを止める・ゾンビを出す・当たり判定などの表示・自キャラを飛ばす）
@@ -24,7 +27,7 @@ class RaidRecord;
 class InteractionSystem;
 class GameWorld;
 class TownCache;
-class TownEdits;
+class TownLayout;
 class TownEditFileState;
 class FirstPersonCamera;
 
@@ -35,6 +38,9 @@ void draw();	// エディタが開いているときに、1 回の描画につ�
 // GameScene が終わるときに false・nullptr へ戻す（タイトルなどで ON のまま残さない）。Release では何もしない
 void setPlayerInvincible( bool invincible );
 void setFlightCamera( const FirstPersonCamera* camera );	// camera: 自キャラが飛んでいる間はその視点（Town タブの Pick と Add が正面の線を使う）、飛んでいなければ nullptr。所有権は受け取らない
+// 今の自キャラの居場所（写して持つ）。Town タブの Apply・Bake が、読み直した出撃を同じ所から始めるのに使う
+// 自キャラが居なければ無し。GameScene が終わるときに無しへ戻す。Release では何もしない
+void setPlayerNow( const std::optional< PlayerStart >& playerNow );
 // Inventory の欄で触るカバン。窓は自キャラを知らないので、GameScene から渡す。所有権は受け取らない
 // nullptr なら欄に何も出さない。GameScene が終わるときに nullptr へ戻す。Release では何もしない
 void setInventory( Inventory* inventory );
@@ -53,9 +59,9 @@ void setWorld( GameWorld* world );
 // Town タブの Bake が、歩ける床と隠れの表を作って書き出す所。所有権は受け取らない
 // 起動から終了まで 1 つなので、SceneManager::start が 1 回だけ渡す。nullptr なら押せない。Release では何もしない
 void setTownCache( TownCache* cache );
-// Town タブが書き換える町の手直しと、その TownEdit.xml との間の様子（どちらも GameResources が持つ 1 つ）。所有権は受け取らない
+// Town タブが書き換える、町に置く物の置き場所と、その TownEdit.xml との間の様子（どちらも GameResources が持つ 1 つ）。所有権は受け取らない
 // 起動から終了まで 1 つなので、SceneManager::start が 1 回だけ渡す。nullptr なら欄に何も出さない。Release では何もしない
-void setTownEdits( TownEdits* edits, TownEditFileState* file );
+void setTownLayout( TownLayout* layout, TownEditFileState* file );
 
 } //namespace EditorWindow
 

@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 
 using namespace GameLib::Math;
 
@@ -25,7 +26,7 @@ namespace{
 	const float kCharacterHeight = 2.f;	// ゾンビ（ますどうし）を遮る建物の低さの下限（m）。ゾンビの背（約 1.8m）より高い建物だけが遮る
 	// 目がこれより低い建物の上に出たら PVS を使わない分の余裕（m）
 	const float kEyeHeightMargin = 0.5f;
-	const int kBitsPerWord = 32;
+	const int kBitsPerWord = std::numeric_limits< std::uint32_t >::digits;	// 表の 1 語（std::uint32_t）のビット数。語の型と離れないよう型から求める
 	const float kHalf = 0.5f;
 	const signed char kUnknown = -1;	// ますどうしの線を引く点（四隅）の組の答えを、まだ求めていない印
 	const int kRectCorners = 4;

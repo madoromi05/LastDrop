@@ -1,5 +1,8 @@
 ﻿#include "GameLib/Base/Conversion.h"
 
+#include <bit>
+#include <cstdint>
+
 namespace GameLib{
 
 namespace {
@@ -8,7 +11,7 @@ int toString16( char* out, unsigned a, int n ){ //nは16進化した時の最大
 	static const char table[ 16 ] = { '0','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F', };
 	for ( int i = 0; i < n; ++i ){ //上の桁から順に処理
 		int shift = ( n - 1 - i ) * 4;
-		unsigned mask = 0xf << shift;
+		unsigned mask = 0xfu << shift;	// int の 0xf を 28 ずらすと符号ビットに届くので、符号なしでずらす
 		unsigned t = a & mask;
 		t >>= shift;
 		out[ i ] = table[ t ];
@@ -140,7 +143,7 @@ int toString( char* out, float a, int precision ){
 		*p++ = '-';
 		a = -a;
 	}
-	unsigned o = *reinterpret_cast< unsigned* >( &a );
+	const std::uint32_t o = std::bit_cast< std::uint32_t >( a );	// float のビットの並び（符号 1・指数 8・仮数 23）
 	int e = ( o & 0x7f800000 ) >> 23;
 	unsigned m = o & 0x007fffff; //隠れビットの1を足す
 	//特殊数を処理

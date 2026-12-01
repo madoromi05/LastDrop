@@ -11,7 +11,7 @@ RaidRecord::RaidRecord() :
 	mHasForcedCondition( false ),
 	mForcedCondition( DayCondition::Normal ),
 	mHasNextRaidOverride( false ),
-	mNextRaidOverride{ DayCondition::Normal, kRandomCarSpot } {
+	mNextRaidOverride{ DayCondition::Normal, kRandomCarSpot, std::nullopt } {
 }
 
 const RaidResult& RaidRecord::lastResult() const {
@@ -28,7 +28,7 @@ RaidRecord::RaidChoice RaidRecord::takeRaidChoice( unsigned seed ) {
 		return mNextRaidOverride;
 	}
 	const DayCondition condition = mHasForcedCondition ? mForcedCondition : RaidStart::rollCondition( seed );
-	return { condition, kRandomCarSpot };
+	return { condition, kRandomCarSpot, std::nullopt };
 }
 
 bool RaidRecord::hasForcedCondition() const {
@@ -48,10 +48,10 @@ void RaidRecord::clearForcedCondition() {
 	mHasForcedCondition = false;
 }
 
-void RaidRecord::overrideNextRaid( DayCondition condition, int carSpot ) {
+void RaidRecord::overrideNextRaid( DayCondition condition, int carSpot, const std::optional< PlayerStart >& playerStart ) {
 	ASSERT( carSpot >= 0 && "RaidRecord::overrideNextRaid : carSpot must not be negative." );
 	mHasNextRaidOverride = true;
-	mNextRaidOverride = { condition, carSpot };
+	mNextRaidOverride = { condition, carSpot, playerStart };
 }
 
 bool RaidRecord::hasNextRaidOverride() const {

@@ -143,12 +143,23 @@ void PlayerComponent::moveBody( Animator::State next, const PlayerHealthComponen
 		position += *flightStep; // 飛んでいる間は壁も地面もすり抜ける
 	} else {
 		position += mCollider->mover().move( step );
-		position.y = mCollider->mover().followGround( position ); // 歩道の段差に乗る
+		position.y = heightOnFoot( position );
 	}
 	mesh.setPosition( position );
 	if ( HitboxComponent* hitbox = getComponent< HitboxComponent >() ) {
 		hitbox->boxes().update( mesh );
 	}
+}
+
+float PlayerComponent::heightOnFoot( const Vector3& position ) {
+	const CharacterMover& mover = mCollider->mover();
+	PlayerFlightComponent* flight = getComponent< PlayerFlightComponent >(); // 確認用の外せる部品（Release では付けない）
+	float ground = 0.f;
+	// 落ちる先は、足元の近くだけを見る followGround ではなく、高さに関係なく一番上の地面を聞く（高い所でやめても届くように）
+	if ( flight && flight->isFalling() && mover.groundSurface( position, &ground ) ) {
+		return flight->fall( position.y, ground );
+	}
+	return mover.followGround( position ); // 歩道の段差に乗る。地面の無い所（町の外）で飛ぶのをやめたときも、落とさずここへ来る
 }
 
 PlayerCommand PlayerComponent::allowedCommand( const PlayerCommand& command ) const {

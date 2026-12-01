@@ -54,6 +54,9 @@ private:
 	// next の歩き方で体を進める：腕 → 速さ → アニメ → 滑る移動 → 地面 → 部位の箱。health: 体力の部品（外されていれば nullptr）
 	// flightStep: 飛んでいる間のこのティックに進む量（壁と地面を無視してそのまま進む）。飛んでいなければ nullptr
 	void moveBody( Animator::State next, const PlayerHealthComponent* health, const GameLib::Math::Vector3* flightStep );
+	// 歩く移動をした後の足元の高さ。飛ぶのをやめて落ちている途中なら重力で 1 ティック落とし、そうでなければ地面（歩道の段差）へ寄せる
+	// position: 横へ動いた後の足元
+	float heightOnFoot( const GameLib::Math::Vector3& position );
 
 	PlayerCommand mCommand;
 	float mCameraYaw;

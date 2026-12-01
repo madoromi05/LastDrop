@@ -2,8 +2,10 @@
 #define INCLUDED_GAMELIB_FILEIO_ARCHIVE_H
 
 #include "GameLib/Base/HashMap.h"
+#include "GameLib/Base/LittleEndian.h"
 #include "GameLib/base/Compressor.h"
 #include "FileIO/ArchiveScramble.h"
+#include <cstdint>
 #include <fstream>
 #include <algorithm>	//for std::min,max (later VS2013)
 
@@ -40,7 +42,7 @@ public:
 		}
 		mStream->seekg( -8, std::ifstream::end );
 		mBlockSize = getUnsigned();
-		std::streamsize tableBegin = getUnsigned() * mBlockSize;
+		std::streamsize tableBegin = static_cast< std::streamsize >( getUnsigned() ) * mBlockSize;	// 32 ビットのまま掛けると 4GB より後ろの位置があふれるので、先に 64 ビットにする
 		//テーブル先頭へ移動
 		if ( tableBegin + 12 >= fileSize ){ //ありえん
 			cout << "archive size is illegal ( wrong table ): " << name << endl;
@@ -97,7 +99,7 @@ public:
 					*entryIndex = it;
 					*streamOut = mStream;
 					const Entry& e = *mEntries.value( *entryIndex );
-					std::streamsize pos = e.mPosition * mBlockSize;
+					std::streamsize pos = static_cast< std::streamsize >( e.mPosition ) * mBlockSize;	// 目次の位置と同じく、先に 64 ビットにしてから掛ける
 					mStream->seekg( pos, std::ifstream::beg );
 				}else{
 					*entryIndex = -1;
@@ -195,7 +197,7 @@ public:
 private:
 	class Entry{
 	public:
-		unsigned mPosition;
+		std::uint32_t mPosition;	// 先頭から何ブロック目か（バイトの位置は mBlockSize を掛ける）
 		int mSize;
 		int mOriginalSize;
 		int mNecessaryBufferSize;
@@ -216,17 +218,13 @@ private:
 		}
 		return r;
 	}
-	unsigned getUnsigned(){
-		unsigned char buffer[ 4 ];
-		mStream->read( reinterpret_cast< char* >( buffer ), 4 );
-		unsigned r = buffer[ 0 ];
-		r |= ( buffer[ 1 ] << 8 );
-		r |= ( buffer[ 2 ] << 16 );
-		r |= ( buffer[ 3 ] << 24 );
-		return r;
+	std::uint32_t getUnsigned(){	// .pak の数は 4 バイトのリトルエンディアン
+		char buffer[ sizeof( std::uint32_t ) ];
+		mStream->read( buffer, sizeof( buffer ) );
+		return LittleEndian::readUint32( buffer );
 	}
 	int mFileNumber;
-	unsigned mBlockSize;
+	std::uint32_t mBlockSize;
 	std::ifstream* mStream;
 	HashMap< std::string, Entry > mEntries;
 	bool mDummy;

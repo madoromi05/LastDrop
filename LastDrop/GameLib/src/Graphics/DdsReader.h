@@ -1,6 +1,7 @@
 #ifndef INCLUDED_GAMELIB_GRAPHICS_DDSREADER_H
 #define INCLUDED_GAMELIB_GRAPHICS_DDSREADER_H
 
+#include "GameLib/Base/LittleEndian.h"
 #include <dxgiformat.h>
 #include <cstring>
 #include <string>
@@ -43,11 +44,6 @@ const int kDxgiFormatOffset = kMagicSize + kHeaderSize; // DX10 の頭の最初�
 const unsigned kMipCountFlag = 0x20000; // DDSD_MIPMAPCOUNT。無ければミップは 1 段
 const int kBlockPixels = 4;             // ブロックの 1 辺（画素）
 
-inline unsigned readUnsigned( const char* p ){
-	const unsigned char* u = reinterpret_cast< const unsigned char* >( p );
-	return u[ 0 ] | ( u[ 1 ] << 8 ) | ( u[ 2 ] << 16 ) | ( static_cast< unsigned >( u[ 3 ] ) << 24 );
-}
-
 // DX10 の追加の頭が付いた DDS か（読み分けの入口。"DDS " と FourCC "DX10" を見るだけ）
 inline bool hasDx10Header( const char* data, int size ){
 	return size >= kDataOffset && std::memcmp( data, "DDS ", kMagicSize ) == 0 &&
@@ -80,16 +76,16 @@ inline bool read( const char* data, int size, Image* image, std::string* error )
 		*error = "not a DDS with the DX10 header (convert with tools/convert/texture_to_dds.ps1)";
 		return false;
 	}
-	image->format = static_cast< DXGI_FORMAT >( readUnsigned( data + kDxgiFormatOffset ) );
+	image->format = static_cast< DXGI_FORMAT >( LittleEndian::readUint32( data + kDxgiFormatOffset ) );
 	const int bytesPerBlock = blockBytes( image->format );
 	if ( bytesPerBlock == 0 ){
 		*error = "unsupported DXGI format " + std::to_string( static_cast< int >( image->format ) ) + " (BC1 / BC5 / BC7 only)";
 		return false;
 	}
-	int width = static_cast< int >( readUnsigned( data + kWidthOffset ) );
-	int height = static_cast< int >( readUnsigned( data + kHeightOffset ) );
-	bool hasMipCount = ( readUnsigned( data + kFlagsOffset ) & kMipCountFlag ) != 0;
-	int levelCount = hasMipCount ? static_cast< int >( readUnsigned( data + kMipCountOffset ) ) : 1;
+	int width = static_cast< int >( LittleEndian::readUint32( data + kWidthOffset ) );
+	int height = static_cast< int >( LittleEndian::readUint32( data + kHeightOffset ) );
+	bool hasMipCount = ( LittleEndian::readUint32( data + kFlagsOffset ) & kMipCountFlag ) != 0;
+	int levelCount = hasMipCount ? static_cast< int >( LittleEndian::readUint32( data + kMipCountOffset ) ) : 1;
 	if ( width <= 0 || height <= 0 || levelCount <= 0 ){
 		*error = "broken header";
 		return false;

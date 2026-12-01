@@ -1,5 +1,6 @@
 #include "GameSrc/Effect/BloodSpray.h"
 #include "GameSrc/Core/GameTime.h"
+#include "GameSrc/Core/Gravity.h"
 #include "GameSrc/Math/ScalarMath.h"
 
 #include "GameLib/GameLib.h"
@@ -27,8 +28,7 @@ namespace{
 	const float kExitSpread = 0.5f;
 	const float kEntrySpread = 0.6f;
 
-	const float kDragPerTick = 0.95f;																// 毎ティック速さに掛ける割合。滴は重いので、砂ぼこり（0.85）より減速しない
-	const float kGravityPerTick = 9.8f / ( GameTime::kTicksPerSecond * GameTime::kTicksPerSecond );	// 落ちる加速度（m/ティック²）。本当の重力（9.8m/秒²）。滴は弧を描いて落ちる
+	const float kDragPerTick = 0.95f;	// 毎ティック速さに掛ける割合。滴は重いので、砂ぼこり（0.85）より減速しない
 
 	// 板の幅の半分（m）。出た時 → 消える時（直径 4cm → 15cm。scale 倍する）
 	const float kStartRadius = 0.02f;
@@ -79,7 +79,7 @@ void BloodSpray::update() {
 	}
 	for ( int i = 0; i < mDropNumber; ++i ) {
 		mVelocity[ i ] *= kDragPerTick;
-		mVelocity[ i ].y -= kGravityPerTick;
+		mVelocity[ i ].y -= Gravity::kPerTick;	// 本当の重力。滴は弧を描いて落ちる
 		mPosition[ i ] += mVelocity[ i ];
 	}
 	++mAge;

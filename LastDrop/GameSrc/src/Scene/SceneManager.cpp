@@ -30,7 +30,7 @@ void SceneManager::start( SceneId first ) {
 	mResources = std::make_unique< GameResources >();
 	EditorWindow::setRaidRecord( &mResources->raidRecord() );								// F6 の Raid の欄と結果画面の確認が使う。起動から終了まで 1 つなので、どのシーンでも触れるようここで 1 回渡す
 	EditorWindow::setTownCache( &mResources->town() );										// F6 の Town タブの Bake が使う（同じ）
-	EditorWindow::setTownEdits( &mResources->townEdits(), &mResources->townEditFile() );	// F6 の Town タブが書き換える（同じ）
+	EditorWindow::setTownLayout( &mResources->townLayout(), &mResources->townEditFile() );	// F6 の Town タブが書き換える（同じ）
 	change( first );
 }
 
@@ -135,6 +135,6 @@ void SceneManager::destroy() {
 	mCurrent.reset();
 	EditorWindow::setRaidRecord( nullptr );	// 消える RaidRecord を F6 が指し続けないように
 	EditorWindow::setTownCache( nullptr );	// TownCache も同じ
-	EditorWindow::setTownEdits( nullptr, nullptr );
+	EditorWindow::setTownLayout( nullptr, nullptr );
 	mResources.reset();
 }

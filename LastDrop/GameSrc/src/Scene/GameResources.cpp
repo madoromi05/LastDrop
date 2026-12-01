@@ -1,20 +1,37 @@
 #include "GameSrc/Scene/GameResources.h"
 #include "GameSrc/Map/TownEditFile.h"
+#include "GameSrc/Map/TownLayoutLimits.h"
 #include "GameLib/GameLib.h"
+#include "Framework.h"
+
+#include <string>
+#include <vector>
+
+using namespace GameLib;
 
 GameResources::GameResources() :
 	mMusic( &mAudio ) {
 	// 前に保存した設定があれば使う（無ければ既定値）。音量はここで一度流しておく（設定画面を開かなくても効くように）
 	mSettings.load();
 	mSettings.applyAudio( mAudio );
-	// 町の手直しがあれば読む（無ければ町はそのまま）。使わない行の理由は町を組み立てるときに出る。読めなかった行の理由はここで出す
-	// 読めなかった行の理由は F6 の Town タブにも出すので残す（その行は手直しに無いので、Bake が黙ってファイルを書き直さないように）
+	loadTown();
+}
+
+void GameResources::loadTown() {
+	// 読めなかった行の理由は F6 の Town タブにも出すので残す（その行は並びに無いので、Bake が黙ってファイルを書き直さないように）
 	std::vector< std::string > warnings;
-	TownEditFile::load( TownEditFile::kPath, &mTownEdits, &warnings );
-	for ( const std::string& warning : warnings ) {
-		GameLib::cout << "TownEdit: " << warning.c_str() << GameLib::endl;
+	const bool loaded = TownEditFile::load( TownEditFile::kPath, &mTownLayout, &warnings );
+	const std::string shortage = TownLayoutLimits::current().shortage( mTownLayout );
+	if ( !shortage.empty() ) {
+		warnings.push_back( shortage );
 	}
-	mTownEditFile.loaded( mTownEdits, warnings );
+	for ( const std::string& warning : warnings ) {
+		cout << "TownEdit: " << warning.c_str() << endl;
+	}
+	if ( !loaded || !shortage.empty() ) {
+		Framework::exitWithError( L"町のデータ（Resource/Map/TownEdit.xml）が読めないか、物が足りません。LastDrop.exe と LastDrop.pak を同じ版にそろえてください。" );
+	}
+	mTownEditFile.loaded( mTownLayout, warnings );
 }
 
 MeshCache& GameResources::meshes() {
@@ -45,8 +62,8 @@ TownCache& GameResources::town() {
 	return mTown;
 }
 
-TownEdits& GameResources::townEdits() {
-	return mTownEdits;
+TownLayout& GameResources::townLayout() {
+	return mTownLayout;
 }
 
 TownEditFileState& GameResources::townEditFile() {

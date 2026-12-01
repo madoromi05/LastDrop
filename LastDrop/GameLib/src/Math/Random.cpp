@@ -2,6 +2,9 @@
 #include "GameLib/Math/Random.h"
 #include "GameLib/Base/Impl/ReferenceType.h"
 
+#include <bit>
+#include <cstdint>
+
 namespace GameLib{
 namespace Math{
 
@@ -18,7 +21,7 @@ public:
 		mW = ( seed <= 0 ) ? 88675123 : seed;
 	}
 	int getInt(){
-		unsigned t = mX ^ ( mX << 11 );
+		std::uint32_t t = mX ^ ( mX << 11 );
 		mX = mY;
 		mY = mZ;
 		mZ = mW;
@@ -37,9 +40,9 @@ public:
 		return x;
 	}
 	float getFloat(){
-		int x = getInt();
-		x = ( x & 0x007fffff ) | 0x3f800000; //指数部に固定で127をぶっこむ
-		float f = *reinterpret_cast< float* >( &x ); //無理やりキャスト
+		std::uint32_t x = static_cast< std::uint32_t >( getInt() );
+		x = ( x & 0x007fffffu ) | 0x3f800000u; //指数部に固定で127をぶっこむ
+		float f = std::bit_cast< float >( x );	// 指数を 127 にしたので 1 以上 2 未満の float になる
 		return f - 1.f; //上の行で1-2になっている
 	}
 	float getFloat( float a ){
@@ -54,10 +57,10 @@ public:
 		return f;
 	}
 private:
-	unsigned mX;
-	unsigned mY;
-	unsigned mZ;
-	unsigned mW;
+	std::uint32_t mX;	// XorShift は 32 ビットの中でずらして回すので、幅を決めておく
+	std::uint32_t mY;
+	std::uint32_t mZ;
+	std::uint32_t mW;
 };
 
 Random Random::create( int seed ){

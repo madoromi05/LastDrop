@@ -25,8 +25,8 @@ class TownEnvironment{
 public:
 	// 建物・地面の形の読み込みを頼むだけ（非同期）。どれも所有権は受け取らない。nullptr 不可。この係より長く生きていること
 	// meshes: 形を借りる倉庫。town: 町の決まった形（歩ける床・隠れの表）を起動中 1 回だけ作って持つ所。props: 置物を組み立てる
-	// edits: 町の手直し（TownMap が組み立てた後に当てる）。nullptr なら手直し無し。使わなかった行の理由はログへ出す
-	TownEnvironment( MeshCache* meshes, TownCache* town, const TownEdits* edits, const PropFactory* props );
+	// layout: 町に置く物の置き場所。写すだけで覚えない
+	TownEnvironment( MeshCache* meshes, TownCache* town, const TownLayout& layout, const PropFactory* props );
 	TownEnvironment( const TownEnvironment& ) = delete;
 	TownEnvironment& operator=( const TownEnvironment& ) = delete;
 

@@ -1,5 +1,7 @@
 #include "GameSrc/Map/TownMap.h"
-#include "GameSrc/Map/TownEdits.h"
+#include "GameSrc/Map/TownLayout.h"
+
+#include "GameLib/GameLib.h"
 
 #include <cmath>
 
@@ -28,7 +30,7 @@ namespace{
 	const float kEarthDrop = 0.05f;
 
 	// ── 向き（度）。部品の +X がどちらを向くか（+X は 90 度で北を向く）──
-	// 建物は正面が +X、歩道の帯は歩道側が +X（車道側が -X）
+	// 歩道の帯は歩道側が +X（車道側が -X）
 	const float kFaceEast = 0.f;    // +X
 	const float kFaceNorth = 90.f;  // -Z
 	const float kFaceWest = 180.f;  // -X
@@ -74,132 +76,14 @@ namespace{
 	};
 	const float kJunctionCellOffset = 0.5f * ( kRoadWidth + kCurbWidth ); // 交差点の中心から、辺のますの中心まで
 
-	// ブロックの中の建物4軒。ブロックの中心から見てどちら側か（-1 / +1）と、正面を向ける方角
-	// 風車の形に4方向へ向けて、ブロックを囲むどの道にも入口が1つずつ面するようにする
-	struct BlockLot{
-		float sideX;
-		float sideZ;
-		float yawDegree;
-	};
-	const BlockLot kBlockLots[] = {
-		{ -1.f, -1.f, kFaceNorth },
-		{  1.f, -1.f, kFaceEast  },
-		{  1.f,  1.f, kFaceSouth },
-		{ -1.f,  1.f, kFaceWest  },
-	};
-	const float kLotOffset = 0.25f * kBlockSize; // ブロックの中心から建物の中心まで
-
-	// ── 町を囲む建物）──
-	// 外周の道の外側の歩道に正面の壁を合わせ、壁どうしが付く間隔で並べて、町の外へ出られなくする
-	const float kBuildingBodyWidth = 7.83f;  // 建物の本体の幅（正面から見た左右。両端の柱まで）
-	const float kBuildingFrontDepth = 3.94f; // 建物の中心から正面の壁まで
+	// ── 町を囲む建物の足元 ──
 	// 囲む建物の足元に敷く床。足元の板が無いと、1階の引っ込んだ入口の奥に土が見えてしまうため
 	// 床の部品を2倍に広げて使う（奥行きが入口の引っ込みより深ければ足り、広げた分だけ枚数が減る）
 	const float kPerimeterFloorScale = 2.f;
 	const float kPerimeterFloorSize = kPerimeterFloorScale * kTileLength;
 
-	// 道の上の場所を、道の番号で書いたもの
-	struct StreetSpot{
-		float column;    // 南北に走る道の番号（西から 0。小数は道と道の間で、0.5 は 0 番と 1 番の真ん中）
-		float row;       // 東西に走る道の番号（北から 0。同上）
-		float offsetX;   // そこからのずれ（m）
-		float offsetZ;
-		float yawDegree; // キャラ・車の向き。0 で +Z（南）、90 で +X（東）を向く
-	};
-
-	// ── ゾンビ ──
-	// 自キャラの始めの位置は、その日の脱出の車のそば（下の kEscapeCarSpots）
-	// 歩くゾンビは手で置かない（見えない所へ ZombieSpawner が湧かせる。湧く場所の候補は道の本数から作る＝addZombieSpawnPoints）
-	// ゾンビが湧く場所の候補の数。8 本の道の中心線に、同じくらいの間隔で並べる（100 で約 8m おき）
-	// 始めに置くときは 1 か所に 1 体で、近い所・見える所は外すので、目標の数（DayCondition の zombieCount）より十分多くする
-	const int kZombieSpawnPointNumber = 100;
-
-	// 町に置く車は、その日の脱出の車 1 台だけ（下の kEscapeCarSpots）
-	// 乗れない置物の車は置かない（脱出できる車と見分けが付かないため）
-	const float kLaneOffset = 0.25f * kRoadWidth; // 道の中心から車線の中心まで
-	// ── ゴミ箱と木箱（置き場所は毎日同じ） ──
-	// どれも車道の端（歩道の縁石の手前）に、長い辺を道に沿わせて置く。正面（+Z）は道の真ん中へ向ける
-	// （北の端は 0・南の端は 180・西の端は 90・東の端は -90）。ずれの 3.1〜3.2m は、車道の幅の半分（3.86m）から箱の奥行きの半分を引いた所
-	const float kCurbSide = 3.1f;  // ゴミ箱（奥行き約 1m）
-	const float kCrateSide = 3.2f; // 木箱（奥行き約 0.6m）
-	const StreetSpot kDumpsters[] = {
-		{ 0.5f, 0.0f,  0.0f,      -kCurbSide,   0.f }, // 北の外周の道の西の区間
-		{ 2.5f, 1.0f, -2.0f,       kCurbSide, 180.f }, // 東西の道 1 番の東の区間
-		{ 1.0f, 2.5f, -kCurbSide,  3.0f,       90.f }, // 南北の道 1 番の南の区間
-		{ 3.0f, 2.5f, -kCurbSide, -4.0f,       90.f }, // 東の外周の道の南の区間（町の内側の端）
-		{ 0.0f, 0.5f,  kCurbSide,  2.0f,      -90.f }, // 西の外周の道の北の区間（町の内側の端）
-		{ 1.5f, 2.0f,  3.0f,      -kCurbSide,   0.f }, // 東西の道 2 番の真ん中の区間
-	};
-	const StreetSpot kCrates[] = {
-		{ 2.0f, 0.5f,  kCrateSide,  0.0f,       -90.f }, // 南北の道 2 番の北の区間
-		{ 0.5f, 2.0f,  2.0f,        kCrateSide, 180.f }, // 東西の道 2 番の西の区間
-		{ 2.5f, 3.0f,  0.0f,       -kCrateSide,   0.f }, // 南の外周の道の東の区間（町の内側の端）
-		{ 1.0f, 1.5f,  kCrateSide,  0.0f,       -90.f }, // 南北の道 1 番の真ん中の区間
-	};
-
-	// ── 消火栓（見た目の置物。漁れない）──
-	// 交差点のすぐ先の、南北の道の歩道の帯（縁石の上）に置く。交差点の真四角の中は丸い歩道や横断歩道なので避け、
-	// 帯がまっすぐになる所（交差点の辺から少し先）に立てる。正面（+Z。大きい放水口の側）は車道へ向ける
-	// 置く角は交差点ごとに変えて、同じ並びに見えないようにする。南北の道が外へ続かない側（外周の道の外）には置かない
-	struct HydrantSpot{
-		int column;   // 交差点の番号（南北に走る道。西から 0）
-		int row;      // 交差点の番号（東西に走る道。北から 0）
-		float sideX;  // 南北の道のどちら側の歩道か（-1 西・+1 東）
-		float sideZ;  // 交差点のどちら側の先か（-1 北・+1 南）
-	};
-	const HydrantSpot kHydrants[] = {
-		{ 1, 1,  1.f, -1.f }, // 中の十字路（北西）の北東の角
-		{ 2, 1, -1.f,  1.f }, // 中の十字路（北東）の南西の角
-		{ 1, 2, -1.f,  1.f }, // 中の十字路（南西）の南西の角
-		{ 2, 2,  1.f, -1.f }, // 中の十字路（南東）の北東の角
-		{ 0, 1,  1.f,  1.f }, // 西の外周の T 字路の南東の角
-		{ 3, 2, -1.f, -1.f }, // 東の外周の T 字路の北西の角
-	};
-	const float kHydrantFromCurb = 0.45f;		// 縁石の外側の線（車道の端）から、消火栓の中心まで。奥行き約 0.32m なので、縁石から少し離れて帯の上に収まる
-	const float kHydrantPastJunction = 0.8f;	// 交差点の辺（歩道の帯が始まる所）から、消火栓の中心まで
-	const float kFaceRoadFromEast = -90.f;		// 東側の歩道から、車道（-X）へ向ける（StreetSpot の向きの決まり。90 で +X）
-	const float kFaceRoadFromWest = 90.f;
-
-	// ── 街灯（ランタン型の柱。光は柱の頭から） ──
-	// 交差点ごとに 1 本と、交差点どうしの区間の真ん中に立てる。どれも歩道の帯（縁石の上）に立てる
-	// 交差点の柱は東西の道の歩道の、町の中心側の角に立てる（消火栓は南北の道の歩道なので重ならない）
-	// 区間の柱は、外周の道なら両側の歩道に向かい合わせで 2 本立てる。外側の歩道は、囲む建物の前の帯
-	// 中の道なら 1 本で、区間ごとに左右を入れ替える（同じ側に並んで見えないように）
-	const float kLampFromCurb = 0.5f;						// 縁石の線（車道の端）から柱の中心まで。台座の半径 約 0.26m が帯（1.43m）に収まる
-	const float kLampPastJunction = 1.5f;					// 交差点の辺（歩道の帯が始まる所）から、交差点の柱の中心まで
-	// ゴミ箱・木箱・消火栓の中心からこれより近ければ、柱を道に沿って kLampDodge だけ遠ざける（箱は車道の端・柱は歩道で、横に約 1.3m しか離れないため）
-	const float kLampClearance = 3.f;
-	const float kLampDodge = 4.f;
-	// 柱の向き（ランタンは柱の真上なので見た目だけ）。道に沿わせる
-	const float kLampAlongEastWest = kAsBuilt;
-	const float kLampAlongNorthSouth = kQuarterTurn;
-
-	// 脱出の車の置き場所の候補
-	// 町の反対側どうし＝北と南の外周の道の真ん中（交差点 1 番と 2 番の間）。毎日このうち 1 か所にだけ車を置く（RaidSession が選ぶ）
-	// 車は道に沿わせて、町の内側の車線へ寄せる（道の中心はゾンビの湧く場所の候補なので、車体を掛けない）
-	// 名前は画面に出す（「脱出の車：北」）。北は -Z（TownMap の向きの決まり）
-	// 自キャラはその日の車の鼻先の前に、車の方を向いて立って始める（どれが脱出の車かすぐ分かるように）
-	struct EscapeCarSpot{
-		const char* name;
-		StreetSpot spot;
-		StreetSpot playerStart;
-	};
-	const float kSideMiddle = 1.5f; // 外周の道の、交差点 1 番と 2 番の真ん中
-	const float kNorthRoad = 0.f;
-	const float kSouthRoad = static_cast< float >( kRowNumber - 1 );
-	const float kAlongRoad = 0.f;   // 道に沿った向きには動かさない
-	const float kCarFacingEast = 90.f; // 車の向き（StreetSpot の決まり。90 で +X）
-	const float kCarFacingWest = -90.f;
-	// 車の中心から自キャラまで（車の向きの前へ。UAZ の長さ 約 4m の半分 ＋ 鼻先から約 4m 空けて、車の全体が視界に入るように）
-	const float kStartAheadOfCar = 6.f;
-	const EscapeCarSpot kEscapeCarSpots[] = {
-		// 南側（町の内側）の車線。東を向く車の東に、西（車）を向いて立つ
-		{ "北", { kSideMiddle, kNorthRoad, kAlongRoad,  kLaneOffset, kCarFacingEast },
-		        { kSideMiddle, kNorthRoad, kStartAheadOfCar,  kLaneOffset, kCarFacingWest } },
-		// 北側（町の内側）の車線。西を向く車の西に、東（車）を向いて立つ
-		{ "南", { kSideMiddle, kSouthRoad, kAlongRoad, -kLaneOffset, kCarFacingWest },
-		        { kSideMiddle, kSouthRoad, -kStartAheadOfCar, -kLaneOffset, kCarFacingEast } },
-	};
+	// 脱出の車の置き場所の名前（並びの順）。画面に出す（「脱出の車：北」）。北は -Z（TownMap の向きの決まり）
+	const char* const kEscapeCarNames[ TownMap::kEscapeCarSpotNumber ] = { "北", "南" };
 
 	// 道の番号から、その道の中心の座標。町の中心が原点になるように振る
 	float roadX( float column ) {
@@ -217,10 +101,6 @@ namespace{
 
 	float townHalfSizeZ() {
 		return roadZ( static_cast< float >( kRowNumber - 1 ) ) + 0.5f * kStreetWidth;
-	}
-
-	TownPlacement toPlacement( const StreetSpot& spot ) {
-		return { roadX( spot.column ) + spot.offsetX, kRoadHeight, roadZ( spot.row ) + spot.offsetZ, spot.yawDegree };
 	}
 
 	void addTile( std::vector< TownTile >* tiles, TownPiece piece, float x, float y, float z, float yawDegree, float scale ) {
@@ -299,44 +179,14 @@ namespace{
 		}
 	}
 
-	// 道に囲まれたブロックごとに、歩道の高さの床1枚と、その上の建物を置く
-	void addBlocks( std::vector< TownTile >* tiles, std::vector< TownPlacement >* buildings ) {
+	// 道に囲まれたブロックごとに、歩道の高さの床1枚を敷く
+	void addBlockFloors( std::vector< TownTile >* tiles ) {
 		for ( int row = 0; row + 1 < kRowNumber; ++row ) {
 			for ( int column = 0; column + 1 < kColumnNumber; ++column ) {
-				float centerX = roadX( column + 0.5f );
-				float centerZ = roadZ( row + 0.5f );
-				// 床は部品1枚をブロックの大きさへ広げる（枚数を並べるより描く数を減らす）。建物は足元の板の無い形なので、
+				// 部品1枚をブロックの大きさへ広げる（枚数を並べるより描く数を減らす）。建物は足元の板の無い形なので、
 				// 建物の間・引っ込んだ入口の奥にはこの床が見える
-				addTile( tiles, TOWN_PIECE_PAVEMENT, centerX, kSidewalkHeight, centerZ, kAsBuilt, static_cast< float >( kBlockTileNumber ) );
-				for ( const BlockLot& lot : kBlockLots ) {
-					buildings->push_back( {
-						centerX + lot.sideX * kLotOffset,
-						kSidewalkHeight, // 壁の下の端を床（歩道の高さ）に合わせる。板が無いので浮かせなくてよい
-						centerZ + lot.sideZ * kLotOffset,
-						lot.yawDegree } );
-				}
+				addTile( tiles, TOWN_PIECE_PAVEMENT, roadX( column + 0.5f ), kSidewalkHeight, roadZ( row + 0.5f ), kAsBuilt, static_cast< float >( kBlockTileNumber ) );
 			}
-		}
-	}
-
-	// 町を建物で囲む。辺ごとに、町の内側を向けた建物を、壁どうしが付く間隔で端から端まで並べる
-	// 列は辺の長さ以上になる軒数にして真ん中に合わせるので、両端は町の角から少しはみ出す
-	// はみ出した分は隣の辺の列の裏に隠れ、角にすき間が出来ない
-	void addPerimeterBuildings( std::vector< TownPlacement >* buildings ) {
-		const float halfX = townHalfSizeX();
-		const float halfZ = townHalfSizeZ();
-		const float height = kSidewalkHeight; // 正面の壁の下の端を、歩道の面に合わせる
-		const int numberAlongX = static_cast< int >( std::ceil( 2.f * halfX / kBuildingBodyWidth ) );
-		for ( int i = 0; i < numberAlongX; ++i ) {
-			float x = ( i - 0.5f * ( numberAlongX - 1 ) ) * kBuildingBodyWidth;
-			buildings->push_back( { x, height, -halfZ - kBuildingFrontDepth, kFaceSouth } );
-			buildings->push_back( { x, height, halfZ + kBuildingFrontDepth, kFaceNorth } );
-		}
-		const int numberAlongZ = static_cast< int >( std::ceil( 2.f * halfZ / kBuildingBodyWidth ) );
-		for ( int i = 0; i < numberAlongZ; ++i ) {
-			float z = ( i - 0.5f * ( numberAlongZ - 1 ) ) * kBuildingBodyWidth;
-			buildings->push_back( { -halfX - kBuildingFrontDepth, height, z, kFaceEast } );
-			buildings->push_back( { halfX + kBuildingFrontDepth, height, z, kFaceWest } );
 		}
 	}
 
@@ -367,106 +217,13 @@ namespace{
 }
 
 namespace{
-	// ゾンビが湧く場所の候補を、東西の道と南北の道の中心線に、合わせて kZombieSpawnPointNumber 個置く（道の本数から作るので、町の形を変えても直さなくてよい）
-	// 道の本数で割り切れない余りは、先の道から 1 個ずつ足す。1 本の中では同じ間隔で並べ、端の交差点からは半分の間隔だけ離す
-	void addZombieSpawnPoints( std::vector< TownPlacement >* points ) {
-		const float kNoOffset = 0.f;
-		const float kNoYaw = 0.f;		// 向きは ZombieSpawner が湧かせるときに決める
-		const float kHalfStep = 0.5f;	// 端から最初の候補までは、間隔の半分
-		const int kRoadNumber = kRowNumber + kColumnNumber;	// 先に東西の道（北から）、次に南北の道（西から）
-		for ( int road = 0; road < kRoadNumber; ++road ) {
-			bool eastWest = road < kRowNumber;
-			float length = static_cast< float >( ( eastWest ? kColumnNumber : kRowNumber ) - 1 );	// 端の交差点から端の交差点まで（道の番号の単位）
-			int count = kZombieSpawnPointNumber / kRoadNumber + ( ( road < kZombieSpawnPointNumber % kRoadNumber ) ? 1 : 0 );
-			for ( int i = 0; i < count; ++i ) {
-				float along = ( i + kHalfStep ) * length / static_cast< float >( count );
-				StreetSpot spot = eastWest
-					? StreetSpot{ along, static_cast< float >( road ), kNoOffset, kNoOffset, kNoYaw }
-					: StreetSpot{ static_cast< float >( road - kRowNumber ), along, kNoOffset, kNoOffset, kNoYaw };
-				points->push_back( toPlacement( spot ) );
-			}
-		}
-	}
-
-	// 消火栓の置き場所（足元は歩道の面の高さ）
-	TownPlacement hydrantPlacement( const HydrantSpot& spot ) {
-		float x = roadX( static_cast< float >( spot.column ) ) + spot.sideX * ( 0.5f * kRoadWidth + kHydrantFromCurb );
-		float z = roadZ( static_cast< float >( spot.row ) ) + spot.sideZ * ( 0.5f * kStreetWidth + kHydrantPastJunction );
-		float yaw = ( spot.sideX > 0.f ) ? kFaceRoadFromEast : kFaceRoadFromWest;
-		return { x, kSidewalkHeight, z, yaw };
-	}
-
-	// 道の番号 index から見た、町の中心の側（+1 は番号が増える向き）。本数 count の真ん中より手前なら +1
-	float towardCenter( int index, int count ) {
-		return ( index < 0.5f * ( count - 1 ) ) ? 1.f : -1.f;
-	}
-
-	float squaredFlatDistance( const TownPlacement& a, const TownPlacement& b ) {
-		float dx = a.x - b.x;
-		float dz = a.z - b.z;
-		return dx * dx + dz * dz;
-	}
-
-	// 柱 lamp が置物（props の中のどれか）に近すぎれば、道に沿って（alongX・alongZ は道の向きの単位ベクトル）置物から遠ざける
-	TownPlacement dodgeProps( TownPlacement lamp, float alongX, float alongZ, const std::vector< const std::vector< TownPlacement >* >& props ) {
-		const float clearance = kLampClearance * kLampClearance;
-		for ( const std::vector< TownPlacement >* list : props ) {
-			for ( const TownPlacement& prop : *list ) {
-				if ( squaredFlatDistance( lamp, prop ) >= clearance ) {
-					continue;
-				}
-				float along = ( lamp.x - prop.x ) * alongX + ( lamp.z - prop.z ) * alongZ;
-				float away = ( along >= 0.f ) ? 1.f : -1.f; // 置物より先にあれば先へ、手前にあれば手前へ
-				lamp.x += away * kLampDodge * alongX;
-				lamp.z += away * kLampDodge * alongZ;
-				return lamp; // 1 回ずらせば、区間の中の置物どうしは離れているので足りる
-			}
-		}
-		return lamp;
-	}
-
-	// 街灯の柱を並べる（足元は歩道の面の高さ）。props: 避ける置物の並び
-	void addStreetLamps( std::vector< TownPlacement >* lamps, const std::vector< const std::vector< TownPlacement >* >& props ) {
-		const float curbToLamp = 0.5f * kRoadWidth + kLampFromCurb;           // 道の中心から柱まで（道を横切る向き）
-		const float junctionToLamp = 0.5f * kStreetWidth + kLampPastJunction; // 交差点の中心から柱まで（道に沿う向き）
-		const float kEast = 1.f;
-		const float kSouth = 1.f;
-		const float kNone = 0.f;
-		// 交差点の柱：東西の道の、町の中心側の角
-		for ( int row = 0; row < kRowNumber; ++row ) {
-			for ( int column = 0; column < kColumnNumber; ++column ) {
-				TownPlacement lamp = {
-					roadX( static_cast< float >( column ) ) + towardCenter( column, kColumnNumber ) * junctionToLamp,
-					kSidewalkHeight,
-					roadZ( static_cast< float >( row ) ) + towardCenter( row, kRowNumber ) * curbToLamp,
-					kLampAlongEastWest };
-				lamps->push_back( dodgeProps( lamp, kEast, kNone, props ) );
-			}
-		}
-		// 区間の真ん中の柱。東西の道（row）の区間と、南北の道（column）の区間
-		for ( int row = 0; row < kRowNumber; ++row ) {
-			bool perimeter = ( row == 0 || row == kRowNumber - 1 );
-			for ( int column = 0; column + 1 < kColumnNumber; ++column ) {
-				float side = perimeter ? towardCenter( row, kRowNumber ) : ( ( ( row + column ) % 2 == 0 ) ? kSouth : -kSouth );
-				TownPlacement lamp = { roadX( column + 0.5f ), kSidewalkHeight, roadZ( static_cast< float >( row ) ) + side * curbToLamp, kLampAlongEastWest };
-				lamps->push_back(dodgeProps(lamp, kEast, kNone, props));
-				if ( perimeter ) {
-					TownPlacement outer = { roadX( column + 0.5f ), kSidewalkHeight, roadZ( static_cast< float >( row ) ) - side * curbToLamp, kLampAlongEastWest };	// 内側の柱の向かいの、外側の歩道
-					lamps->push_back( dodgeProps( outer, kEast, kNone, props ) );
-				}
-			}
-		}
-		for ( int column = 0; column < kColumnNumber; ++column ) {
-			bool perimeter = ( column == 0 || column == kColumnNumber - 1 );
-			for ( int row = 0; row + 1 < kRowNumber; ++row ) {
-				float side = perimeter ? towardCenter( column, kColumnNumber ) : ( ( ( row + column ) % 2 == 0 ) ? kEast : -kEast );
-				TownPlacement lamp = { roadX( static_cast< float >( column ) ) + side * curbToLamp, kSidewalkHeight, roadZ( row + 0.5f ), kLampAlongNorthSouth };
-				lamps->push_back( dodgeProps( lamp, kNone, kSouth, props ) );
-				if ( perimeter ) {
-					TownPlacement outer = { roadX( static_cast< float >( column ) ) - side * curbToLamp, kSidewalkHeight, roadZ( row + 0.5f ), kLampAlongNorthSouth };	// 内側の柱の向かいの、外側の歩道
-					lamps->push_back( dodgeProps( outer, kNone, kSouth, props ) );
-				}
-			}
+	// 車と、その車の日の自キャラの始めの位置を、並びの順に組にする
+	void addEscapeCarSpots( std::vector< TownEscapeCarSpot >* spots, const TownLayout& layout ) {
+		const std::vector< TownPlacement > cars = layout.placements( TownEditKind::EscapeCar );
+		const std::vector< TownPlacement > starts = layout.placements( TownEditKind::PlayerStart );
+		ASSERT( cars.size() == TownMap::kEscapeCarSpotNumber && starts.size() == cars.size() && "TownMap : wrong number of escape cars or player starts." );
+		for ( int i = 0; i < TownMap::kEscapeCarSpotNumber; ++i ) {
+			spots->push_back( { kEscapeCarNames[ i ], cars[ i ], starts[ i ] } );
 		}
 	}
 }
@@ -475,35 +232,20 @@ GameLib::Math::Vector3 TownPlacement::position() const {
 	return GameLib::Math::Vector3( x, y, z );
 }
 
-TownMap::TownMap( const TownEdits* edits, const TownEditLimits& limits ) {
+TownMap::TownMap( const TownLayout& layout ) :
+	mBuildings( layout.placements( TownEditKind::Building ) ),
+	mPerimeterBuildings( layout.placements( TownEditKind::PerimeterBuilding ) ),
+	mZombieSpawnPoints( layout.placements( TownEditKind::ZombieSpawn ) ),
+	mDumpsters( layout.placements( TownEditKind::Dumpster ) ),
+	mCrates( layout.placements( TownEditKind::Crate ) ),
+	mFireHydrants( layout.placements( TownEditKind::FireHydrant ) ),
+	mStreetLights( layout.placements( TownEditKind::StreetLight ) ) {
+	addEscapeCarSpots( &mEscapeCarSpots, layout );
 	addTile( &mGroundTiles, TOWN_PIECE_EARTH, 0.f, -kEarthDrop, 0.f, kAsBuilt, kEarthSize );
 	addJunctions( &mGroundTiles );
 	addStraights( &mGroundTiles );
-	addBlocks( &mGroundTiles, &mBuildings );
-	addPerimeterBuildings( &mPerimeterBuildings );
+	addBlockFloors( &mGroundTiles );
 	addPerimeterFloor( &mGroundTiles );
-
-	addZombieSpawnPoints( &mZombieSpawnPoints );
-	for ( const StreetSpot& spot : kDumpsters ) {
-		mDumpsters.push_back( toPlacement( spot ) );
-	}
-	for ( const StreetSpot& spot : kCrates ) {
-		mCrates.push_back( toPlacement( spot ) );
-	}
-	for ( const EscapeCarSpot& car : kEscapeCarSpots ) {
-		mEscapeCarSpots.push_back( { car.name, toPlacement( car.spot ), toPlacement( car.playerStart ) } );
-	}
-	for ( const HydrantSpot& spot : kHydrants ) {
-		mFireHydrants.push_back( hydrantPlacement( spot ) );
-	}
-	addStreetLamps( &mStreetLights, { &mDumpsters, &mCrates, &mFireHydrants } );	// 街灯は、避ける置物（ゴミ箱・木箱・消火栓）を並べ終えてから
-
-	if ( edits ) {	// 手直しは組み立ての最後に当てる。街灯が置物をよける計算は、手直し前の並びで済んでいる
-		TownMapLists lists = {
-			&mBuildings, &mPerimeterBuildings, &mDumpsters, &mCrates, &mFireHydrants, &mStreetLights, &mZombieSpawnPoints, &mEscapeCarSpots,
-		};
-		mEditWarnings = edits->apply( &lists, limits );
-	}
 }
 
 const std::vector< TownTile >& TownMap::groundTiles() const {
@@ -540,8 +282,4 @@ const std::vector< TownPlacement >& TownMap::fireHydrants() const {
 
 const std::vector< TownPlacement >& TownMap::streetLights() const {
 	return mStreetLights;
-}
-
-const std::vector< std::string >& TownMap::editWarnings() const {
-	return mEditWarnings;
 }

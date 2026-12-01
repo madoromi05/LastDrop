@@ -39,7 +39,7 @@ namespace{
 #ifdef ZF_EDITOR
 	const int kDebugTextSize = 128;
 	const int kRayLine = 2;     // 画面中央から撃った確認用の線分が何に当たったか（当たり判定の表示中だけ）
-	const int kSpawnerLine = 3; // ゾンビの立っている数・目標の数・次に湧くまで（ゾンビの体力の表示中だけ）
+	const int kSpawnerLine = 3; // ゾンビの立っている数・目標の数・次に湧くまで（ゾンビの様子の表示中だけ）
 	const char* kNoAutoSpawnText = "Zombies: no auto spawn";	// 湧かせる係の行の代わり（ゾンビを勝手に湧かせない世界では、係が動かず数字が止まって見えるため）
 	const int kPvsLine = 4;     // 簡易 PVS の目のいるますと、隠した建物の数（町の表示中だけ）
 	const float kDebugRayLength = 100.f; // 確認用の線分の長さ（m）。通りの先の建物まで届く長さ
@@ -103,11 +103,24 @@ void GameDebugOverlay::drawShaderError( const char* shaderError ) const {
 }
 
 #ifdef ZF_EDITOR
+void GameDebugOverlay::lookAtTown( const TownLayout& layout, const FirstPersonCamera& camera ) {
+	if ( debugSwitches().showObjectNames ) {
+		mTownAimLabels.look( layout, camera );
+	} else {
+		mTownAimLabels.clear();
+	}
+}
+
 void GameDebugOverlay::addZombieHealth( const GameWorld& world, const FirstPersonCamera& camera, UiRenderer* renderer ) const {
+	if ( debugSwitches().showZombieHealth ) {
+		mZombieHealthBars.add( world, camera, renderer );
+	}
+}
+
+void GameDebugOverlay::addSpawnerStatus( const GameWorld& world ) const {
 	if ( !debugSwitches().showZombieInfo ) {
 		return;
 	}
-	mZombieHealthBars.add( world, camera, renderer );
 	// 湧く仕組みの様子（立っている数 / 目標の数・次に湧くまで）。足りている間の秒数は補充の間隔のまま止まっている
 	if ( !world.autoSpawnsZombies() ) {
 		DebugScreen::instance().draw( kHelpColumn, rowFromBottom( kSpawnerLine ), kNoAutoSpawnText );
@@ -169,9 +182,13 @@ void GameDebugOverlay::castRay( const GameWorld& world, const FirstPersonCamera&
 }
 
 void GameDebugOverlay::drawCollision( const GameWorld& world, const FirstPersonCamera& camera ) {
-	if ( debugSwitches().showCollision ) {
-		castRay( world, camera );
-		mCollisionDrawer.draw( world.collisionWorld(), world.hitWorld(), camera.projectionViewMatrix(), world.playerBody(), world.playerTarget() );	// 自分の当たり判定は描かない（一人称では自分の体を囲む線が視界を塞ぐ）
+	const DebugSwitches& switches = debugSwitches();
+	CollisionDebugDrawer::Layers layers = { switches.showCollision, switches.showZombieHitboxes, switches.showMoveBoxes };
+	if ( layers.town || layers.hitboxes || layers.moveBoxes ) {
+		if ( layers.town || layers.hitboxes ) {
+			castRay( world, camera );	// 弾の当たり判定の確認用なので、弾が当たる物（町か部位の箱）を描いている間だけ
+		}
+		mCollisionDrawer.draw( world.collisionWorld(), world.hitWorld(), camera.projectionViewMatrix(), layers, world.playerBody(), world.playerTarget() );	// 自分の当たり判定は描かない（一人称では自分の体を囲む線が視界を塞ぐ）
 	}
 	if ( debugSwitches().showPickups ) {
 		// 落ちている物の箱を、手前の物に隠れない線で描く（壁の向こうの缶の場所が分かる）。拾われた物は世界が渡さない
@@ -186,6 +203,7 @@ void GameDebugOverlay::drawCollision( const GameWorld& world, const FirstPersonC
 		mZombiePathDrawer.draw( world.objects(), camera.projectionViewMatrix() );
 	}
 	mTownEditPreview.draw( camera );	// 選んでいなければ何もしない
+	mTownAimLabels.drawFrames( camera );	// 照準の円に入った物を覚えていなければ何もしない
 }
 
 void GameDebugOverlay::drawLights( const LightList& lights, const FirstPersonCamera& camera ) {
@@ -200,7 +218,7 @@ void GameDebugOverlay::addPlayerHealth( const GameWorld& world, UiRenderer* rend
 	ASSERT( renderer && "GameDebugOverlay : renderer is null." );
 	const GameObject* player = world.player();
 	const PlayerHealthComponent* healthComponent = player ? player->getComponent< PlayerHealthComponent >() : nullptr;
-	if ( !debugSwitches().showZombieInfo || !healthComponent ) {
+	if ( !debugSwitches().showZombieHealth || !healthComponent ) {
 		return; // 自キャラが居ない・体力の部品を外した（死なない）
 	}
 	const PlayerHealth& health = healthComponent->health();
@@ -263,5 +281,9 @@ void GameDebugOverlay::addZombieStuckLabels( const GameWorld& world, const First
 		std::snprintf( text, sizeof( text ), "#%u", chase.gameObject()->id() );
 		renderer->addText( text, screen, UI_TEXT_NORMAL, UI_ALIGN_CENTER, kStuckTextColor );
 	} );
+}
+
+void GameDebugOverlay::addObjectNames( const FirstPersonCamera& camera, UiRenderer* renderer ) const {
+	mTownAimLabels.addNames( camera, renderer );
 }
 #endif

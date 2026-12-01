@@ -9,7 +9,7 @@
 #include "GameSrc/Render/StaticMesh/StaticMeshLods.h"
 #include "GameSrc/Weapon/WeaponCatalog.h"
 #include "GameSrc/Audio/GroundMaterial.h"
-#include "GameSrc/Map/TownEdits.h"
+#include "GameSrc/Map/TownLayout.h"
 #include "GameLib/Math/Vector3.h"
 #include "GameLib/Math/Random.h"
 #include <map>

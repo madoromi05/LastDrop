@@ -3,6 +3,7 @@
 
 #include "GameLib/GameLib.h"
 #include "GameLib/FileIO/InFile.h"
+#include "GameLib/Base/LittleEndian.h"
 #include "GameLib/Base/Impl/ReferenceType.h"
 #include <fstream>
 #include <map>
@@ -54,23 +55,13 @@ public:
 		}
 		mIsFinished = true;
 	}
-	unsigned getUnsigned( int p ) const {
+	std::uint32_t getUnsigned( int p ) const {
 		ASSERT( mIsFinished && !mIsError );
-		const unsigned char* up;
-		up = reinterpret_cast< const unsigned char* >( mData );
-		unsigned r = up[ p + 0 ];
-		r |= ( up[ p + 1 ] << 8 ); 
-		r |= ( up[ p + 2 ] << 16 ); 
-		r |= ( up[ p + 3 ] << 24 ); 
-		return r;
+		return LittleEndian::readUint32( mData + p );
 	}
-	unsigned short getUnsignedShort( int p ) const {
+	std::uint16_t getUnsignedShort( int p ) const {
 		ASSERT( mIsFinished && !mIsError );
-		const unsigned char* up;
-		up = reinterpret_cast< const unsigned char* >( mData );
-		unsigned short r = up[ p + 0 ];
-		r |= ( up[ p + 1 ] << 8 ); 
-		return r;
+		return LittleEndian::readUint16( mData + p );
 	}
 private:
 	char* mData;

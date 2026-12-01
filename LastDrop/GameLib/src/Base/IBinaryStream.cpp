@@ -1,6 +1,13 @@
 #include "GameLib/Base/IBinaryStream.h"
+#include "GameLib/Base/LittleEndian.h"
 
 namespace GameLib{
+
+namespace{
+	const int kInt32Bytes = static_cast< int >( sizeof( std::uint32_t ) );
+	const int kInt16Bytes = static_cast< int >( sizeof( std::uint16_t ) );
+	const int kCharBytes = static_cast< int >( sizeof( char ) );
+}
 
 IBinaryStream::IBinaryStream( const char* s ) : mBuffer( s ), mSize( 0 ), mPosition( 0 ){
 	if ( s ){
@@ -36,98 +43,34 @@ int IBinaryStream::read( char* dst, int size ){
 	return size;
 }
 
-int IBinaryStream::readInt( bool* succeeded ){
-	if ( mPosition + 4 < mSize ){
-		if ( succeeded ){
-			*succeeded = true;
-		}
-	}else{
-		if ( succeeded ){
-			*succeeded = false;
-		}
-	}
-	const unsigned char* p;
-	p = reinterpret_cast< const unsigned char* >( mBuffer + mPosition );
+std::int32_t IBinaryStream::readInt( bool* succeeded ){
+	return static_cast< std::int32_t >( readUnsigned( succeeded ) );	// ビットの並びは同じなので、符号なしで組み立ててから符号付きにする
+}
 
-	int r = p[ 0 ];
-	r += p[ 1 ] << 8;
-	r += p[ 2 ] << 16;
-	r += p[ 3 ] << 24;
-	mPosition += 4;
+std::uint32_t IBinaryStream::readUnsigned( bool* succeeded ){
+	if ( !canRead( kInt32Bytes, succeeded ) ){
+		return 0;
+	}
+	const std::uint32_t r = LittleEndian::readUint32( mBuffer + mPosition );
+	mPosition += kInt32Bytes;
 	return r;
 }
 
-unsigned IBinaryStream::readUnsigned( bool* succeeded ){
-	if ( mPosition + 4 < mSize ){
-		if ( succeeded ){
-			*succeeded = true;
-		}
-	}else{
-		if ( succeeded ){
-			*succeeded = false;
-		}
-		return 0;
-	}
-	const unsigned char* p;
-	p = reinterpret_cast< const unsigned char* >( mBuffer + mPosition );
-
-	unsigned r = p[ 0 ];
-	r += p[ 1 ] << 8;
-	r += p[ 2 ] << 16;
-	r += p[ 3 ] << 24;
-	mPosition += 4;
-	return r;
+std::int16_t IBinaryStream::readShort( bool* succeeded ){
+	return static_cast< std::int16_t >( readUnsignedShort( succeeded ) );
 }
 
-short IBinaryStream::readShort( bool* succeeded ){
-	if ( mPosition + 2 < mSize ){
-		if ( succeeded ){
-			*succeeded = true;
-		}
-	}else{
-		if ( succeeded ){
-			*succeeded = false;
-		}
+std::uint16_t IBinaryStream::readUnsignedShort( bool* succeeded ){
+	if ( !canRead( kInt16Bytes, succeeded ) ){
 		return 0;
 	}
-	const unsigned char* p;
-	p = reinterpret_cast< const unsigned char* >( mBuffer + mPosition );
-
-	short r = p[ 0 ];
-	r += p[ 1 ] << 8;
-	mPosition += 2;
-	return r;
-}
-
-unsigned short IBinaryStream::readUnsignedShort( bool* succeeded ){
-	if ( mPosition + 2 < mSize ){
-		if ( succeeded ){
-			*succeeded = true;
-		}
-	}else{
-		if ( succeeded ){
-			*succeeded = false;
-		}
-		return 0;
-	}
-	const unsigned char* p;
-	p = reinterpret_cast< const unsigned char* >( mBuffer + mPosition );
-
-	unsigned short r = p[ 0 ];
-	r += p[ 1 ] << 8;
-	mPosition += 2;
+	const std::uint16_t r = LittleEndian::readUint16( mBuffer + mPosition );
+	mPosition += kInt16Bytes;
 	return r;
 }
 
 char IBinaryStream::readChar( bool* succeeded ){
-	if ( mPosition + 1 < mSize ){
-		if ( succeeded ){
-			*succeeded = true;
-		}
-	}else{
-		if ( succeeded ){
-			*succeeded = false;
-		}
+	if ( !canRead( kCharBytes, succeeded ) ){
 		return 0;
 	}
 	++mPosition;
@@ -135,14 +78,7 @@ char IBinaryStream::readChar( bool* succeeded ){
 }
 
 unsigned char IBinaryStream::readUnsignedChar( bool* succeeded ){
-	if ( mPosition + 1 < mSize ){
-		if ( succeeded ){
-			*succeeded = true;
-		}
-	}else{
-		if ( succeeded ){
-			*succeeded = false;
-		}
+	if ( !canRead( kCharBytes, succeeded ) ){
 		return 0;
 	}
 	const unsigned char* p;
@@ -165,6 +101,14 @@ int IBinaryStream::size() const {
 
 void IBinaryStream::setPosition( int p ){
 	mPosition = p;
+}
+
+bool IBinaryStream::canRead( int byteNumber, bool* succeeded ) const {
+	const bool enough = ( mPosition + byteNumber <= mSize );	// ちょうど最後のバイトまで読むのも成功
+	if ( succeeded ){
+		*succeeded = enough;
+	}
+	return enough;
 }
 
 } //namespace GameLib

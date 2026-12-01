@@ -1,6 +1,8 @@
 #ifndef INCLUDED_GAMELIB_FILEIO_INFILE_H
 #define INCLUDED_GAMELIB_FILEIO_INFILE_H
 
+#include <cstdint>
+
 namespace GameLib{
 namespace FileIO{
 
@@ -12,11 +14,11 @@ public:
 	const char* data() const;						///ロード内容ゲット
 	bool isFinished() const;						///ロード終わった？
 	bool isError() const;							///エラー出てます？
-	//値ゲット関数群
-	int getInt( int position ) const;
-	unsigned getUnsigned( int position ) const;
-	short getShort( int position ) const;
-	unsigned short getUnsignedShort( int position ) const;
+	//値ゲット関数群。position バイト目からのリトルエンディアンの数を読む（ファイルの並びのバイト数なので固定幅）
+	std::int32_t getInt( int position ) const;
+	std::uint32_t getUnsigned( int position ) const;
+	std::int16_t getShort( int position ) const;
+	std::uint16_t getUnsignedShort( int position ) const;
 
 	//以下ユーザは意識しない関数群
 	InFile();

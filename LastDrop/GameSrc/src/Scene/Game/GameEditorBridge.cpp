@@ -24,6 +24,11 @@ namespace{
 	const float kDebugSpawnSpacing = 1.2f;	// 横並びの間（m）。体の当たり判定の幅（約 0.8m）より広くして、出た瞬間に重ならないようにする
 	const float kFaceBackDegree = 180.f;	// 自キャラの方を向かせる
 	const float kHalf = 0.5f;
+
+	PlayerStart startFromNow( const GameObject& player, const PlayerFlightComponent* flight, const FirstPersonCamera& view ) {	// 今の自キャラと同じ所・同じ向きから始める始め方
+		const bool flying = flight && ( flight->isFlying() || flight->isFalling() );	// 落ちている途中も飛んで始める（落ちる速さは引き継げず、空中に立ったまま始まるため）
+		return { player.getComponent< TransformComponent >()->position(), view.yaw(), view.pitch(), flying };
+	}
 }
 
 GameEditorBridge::GameEditorBridge() {
@@ -32,6 +37,7 @@ GameEditorBridge::GameEditorBridge() {
 GameEditorBridge::~GameEditorBridge() {
 	EditorWindow::setPlayerInvincible( false ); // 自キャラがいなくなるので、ON のまま残さない
 	EditorWindow::setFlightCamera( nullptr ); // 自キャラの視点もシーンと一緒に無くなる
+	EditorWindow::setPlayerNow( std::nullopt );
 	EditorWindow::setInventory( nullptr ); // カバンが消えるので、消えた物を指し続けないように
 	EditorWindow::setRaid( nullptr );
 	EditorWindow::setInteraction( nullptr );
@@ -59,14 +65,15 @@ void GameEditorBridge::publish( GameWorld* world, RaidSession* session, const Fi
 	const PlayerFlightComponent* playerFlight = player ? player->getComponent< PlayerFlightComponent >() : nullptr;
 	EditorWindow::setPlayerInvincible( playerHealth && playerHealth->isInvincible() );
 	EditorWindow::setFlightCamera( playerFlight && playerFlight->isFlying() ? &view : nullptr );
+	EditorWindow::setPlayerNow( player ? std::optional( startFromNow( *player, playerFlight, view ) ) : std::nullopt ); // F6 の Town タブの Apply・Bake が、同じ所から読み直す
 	EditorWindow::setInventory( InventoryComponent::inventoryOf( player ) ); // F6 の Inventory の欄（物を足す・行を増やす）。自キャラが居なければ出さない
 	EditorWindow::setRaid( session );              // F6 の Raid の欄（経った時間・すぐ脱出）
 	EditorWindow::setWorld( world );               // 同じ欄の、今の出撃の条件を切り替える
 	EditorWindow::setInteraction( &world->interaction() ); // F6 の Loot の欄（中身を振り直す・全部開けたことにする）
 }
 
-void GameEditorBridge::followTownEdits( GameWorld* world, const TownEdits& edits ) {
-	mTownModels.follow( edits, world );
+void GameEditorBridge::followTownLayout( GameWorld* world, const TownLayout& layout ) {
+	mTownModels.follow( layout, world );
 }
 
 void GameEditorBridge::spawnRequestedZombies( GameWorld* world, const FirstPersonCamera& camera ) {

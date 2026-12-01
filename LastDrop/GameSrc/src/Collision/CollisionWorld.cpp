@@ -162,6 +162,13 @@ bool CollisionWorld::groundHeight( const Vector3& position, float* height ) cons
 	return mGround->heightBelow( position, height );
 }
 
+bool CollisionWorld::groundSurface( const Vector3& position, float* height ) const {
+	if ( !mGround ) {
+		return false;
+	}
+	return mGround->surfaceHeight( position, height );
+}
+
 bool CollisionWorld::BodyFilter::skips( const ICollisionBody* body ) const {
 	return skipAllBodies || body == self || ( passThrough && body == passThrough );
 }

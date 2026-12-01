@@ -1,7 +1,9 @@
 ﻿#include "GameLib/GameLib.h"
 #include "GameLib/Math/Functions.h"
 #include "GameLib/Math/Random.h"
+#include <bit>
 #include <cmath>
+#include <cstdint>
 
 namespace GameLib{
 namespace Math{
@@ -76,8 +78,8 @@ float sqrt( float a ){
 }
 
 bool isSpecial( float a ){
-	unsigned* p = reinterpret_cast< unsigned* >( &a );
-	return ( ( *p & 0x7e000000 ) == 0x7e000000 );
+	const std::uint32_t kExponentMask = 0x7f800000u;	// 指数の 8 ビット。全部 1 なのは NaN と Inf だけ
+	return ( std::bit_cast< std::uint32_t >( a ) & kExponentMask ) == kExponentMask;
 }
 
 } //namespace Math

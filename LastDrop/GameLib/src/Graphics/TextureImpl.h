@@ -11,6 +11,7 @@
 #include "Graphics/ColorSpace.h"
 #include "Graphics/DdsReader.h"
 #include "GameLib/Base/DebugStream.h"
+#include "GameLib/Base/LittleEndian.h"
 #include <string>
 #include <vector>
 #include <algorithm>
@@ -427,27 +428,19 @@ public:
 		while ( w > 0 && h > 0 ){ w >>= 1; h >>= 1; ++levels; }
 		return levels;
 	}
-	static unsigned getUnsigned( const char* data ){
-		const unsigned char* up = reinterpret_cast< const unsigned char* >( data );
-		return up[0] | (up[1]<<8) | (up[2]<<16) | (up[3]<<24);
-	}
-	static unsigned short getUnsignedShort( const char* data ){
-		const unsigned char* up = reinterpret_cast< const unsigned char* >( data );
-		return static_cast< unsigned short >( up[0] | (up[1]<<8) );
-	}
 	static unsigned char getUnsignedChar( const char* data ){
 		return reinterpret_cast< const unsigned char* >( data )[0];
 	}
 
 	void readTGA( const char* data, int size ){
-		int sw = getUnsignedShort( data + 12 );
-		int sh = getUnsignedShort( data + 14 );
+		int sw = LittleEndian::readUint16( data + 12 );
+		int sh = LittleEndian::readUint16( data + 14 );
 		mOriginalWidth  = sw;
 		mOriginalHeight = sh;
 		int pixelSize = getUnsignedChar( data + 16 ) / 8;
 		int paletteNumber = 0, paletteDepth = 0;
 		if ( ( data[2] & 7 ) == 1 ){
-			paletteNumber = getUnsignedShort( data + 5 );
+			paletteNumber = LittleEndian::readUint16( data + 5 );
 			paletteDepth  = getUnsignedChar( data + 7 ) / 8;
 			ASSERT( paletteDepth == 3 || paletteDepth == 4 );
 		}
@@ -581,11 +574,11 @@ public:
 			return;
 		}
 		// ここから下は古い形の、圧縮していない DDS（Texture::write が書く物）
-		int sh = getUnsigned( data + 12 );
-		int sw = getUnsigned( data + 16 );
+		int sh = LittleEndian::readUint32( data + 12 );
+		int sw = LittleEndian::readUint32( data + 16 );
 		mOriginalWidth  = sw;
 		mOriginalHeight = sh;
-		int pixelSize = getUnsigned( data + 88 ) / 8;
+		int pixelSize = LittleEndian::readUint32( data + 88 ) / 8;
 		if ( size < ( sh * sw * pixelSize + 128 ) ){ mIsError = true; return; }
 		int dh = powerOfTwo( sh );
 		int dw = powerOfTwo( sw );
@@ -599,7 +592,7 @@ public:
 		const unsigned char* src = reinterpret_cast< const unsigned char* >( data ) + 128;
 
 		if ( pixelSize == 4 ){
-			unsigned alphaMask = getUnsigned( data + 0x68 );
+			unsigned alphaMask = LittleEndian::readUint32( data + 0x68 );
 			unsigned alphaOr = ( alphaMask == 0 ) ? 0xff000000u : 0;
 			for ( int y = 0; y < sh; ++y ){
 				for ( int x = 0; x < sw; ++x ){

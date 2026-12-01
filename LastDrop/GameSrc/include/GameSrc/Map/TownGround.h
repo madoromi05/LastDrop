@@ -38,6 +38,7 @@ public:
 	GroundMaterial surfaceMaterial( const GameLib::Math::Vector3& point ) const override;					// 弾が当たった所の材質。足元の材質（materialBelow）と同じ答え。部品のすき間なら町の外の土と同じ材質
 	bool materialBelow( const GameLib::Math::Vector3& position, GroundMaterial* material ) const override;	// 足元の材質。position を通る縦の線分で、一番上にある部品を探し、その種類から決める。重さは raycast と同じ
 	bool heightBelow( const GameLib::Math::Vector3& position, float* height ) const override;				// 足元の面の高さ。position を通る縦の線分（足元の MoveHeight::kStepOver 上から下）で、一番上の面を探す。重さは raycast と同じ
+	bool surfaceHeight( const GameLib::Math::Vector3& position, float* height ) const override;				// position の真上から見た一番上の面の高さ。position の高さに関係なく、地面のある高さの範囲を通る縦の線分で探す。重さは raycast と同じ
 
 private:
 	// 置いた部品1枚（当たり判定・足元の材質用。描くのには使わない）

@@ -1,33 +1,27 @@
 #include "GameSrc/Map/TownEditFileState.h"
-#include "GameSrc/Map/TownEdits.h"
 
-TownEditFileState::TownEditFileState() :
-	mRevision( 0 ) {
-}
-
-void TownEditFileState::loaded( const TownEdits& edits, const std::vector< std::string >& warnings ) {
+void TownEditFileState::loaded( const TownLayout& layout, const std::vector< std::string >& warnings ) {
+	mSaved = layout;
 	mWarnings = warnings;
-	mRevision = edits.revision();
 }
 
-void TownEditFileState::saved( const TownEdits& edits ) {
+void TownEditFileState::saved( const TownLayout& layout ) {
+	mSaved = layout;
 	mWarnings.clear();
-	mRevision = edits.revision();
+}
+
+const TownLayout& TownEditFileState::savedLayout() const {
+	return mSaved;
 }
 
 const std::vector< std::string >& TownEditFileState::warnings() const {
 	return mWarnings;
 }
 
-TownEditFileState::BakeSave TownEditFileState::bakeSave( const TownEdits& edits, bool fileExists ) const {
-	if ( !mWarnings.empty() ) {	// 読めなかった行は手直しに無いので、書くとファイルから消える。手直しを変えていなくても、黙って書かずに止める
+TownEditFileState::BakeSave TownEditFileState::bakeSave( const TownLayout& layout, bool fileExists ) const {
+	if ( !mWarnings.empty() ) {	// 読めなかった行は並びに無いので、書くとファイルから消える。並びを変えていなくても、黙って書かずに止める
 		return BakeSave::Refuse;
 	}
-	if ( edits.revision() == mRevision ) {	// 最後に読んだ・書いたときから変えていないので、ファイルは手直しのまま
-		return BakeSave::Keep;
-	}
-	if ( edits.isEmpty() && !fileExists ) {	// 手直しもファイルも無ければ、空のファイルを作らない
-		return BakeSave::Keep;
-	}
-	return BakeSave::Save;
+	const bool unchanged = layout.revision() == mSaved.revision();	// 写した並びは、写したときの revision を持っている
+	return ( unchanged && fileExists ) ? BakeSave::Keep : BakeSave::Save;
 }

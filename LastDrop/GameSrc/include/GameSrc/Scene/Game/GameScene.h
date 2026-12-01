@@ -86,13 +86,13 @@ private:
 	float aimWeight() const;			// 自キャラの覗き具合（0〜1。自キャラがいなければ 0）
 
 	GameResources* mResources;	// 借りているだけ
-	const RaidRecord::RaidChoice mChoice;	// この出撃の日の条件と脱出の車の置き場所。mWorld と mSession が読むので、その前に宣言する
+	const RaidRecord::RaidChoice mChoice;	// この出撃の日の条件・脱出の車の置き場所・自キャラの始め方。mWorld・mSession・mPlayerStart が読むので、その前に宣言する
 	GameWorld mWorld;			// 世界。今回の条件（停電・霧など）も世界が持つ。他の部品が中の物（名簿・地面・町の配置）を借りるので、先に宣言する（＝後に破棄される）
 	// 世界を画面へ写す（ディファードのパイプライン。View）。mWorld を読むので、mWorld より後に宣言する（＝先に破棄される）
 	SceneRenderer mSceneRenderer;
 	// 1 回の出撃（mWorld の町の脱出の車の候補を借りるので、mWorld より後に宣言する）
-	// 選んだ車のそばの始めの向きを mControl が読むので、mControl より先に宣言する
 	RaidSession mSession;
+	const PlayerStart mPlayerStart;	// 自キャラの始め方。mSession が選んだ車のそばから決め、mControl と mLoad が読むので、この間に宣言する
 	FirstPersonControl mControl;
 	PlayerFeedback mFeedback;	// このティックの出来事を自キャラの視点・音・画面へ返す（足元の材質を mWorld の町から借りるので、その後に宣言する）
 	HudController mHud;			// 遊んでいる間の画面表示（始めの知らせ・弾数・使える物のマーク）。mWorld を借りるので、その後に宣言する

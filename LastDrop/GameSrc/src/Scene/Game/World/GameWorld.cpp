@@ -6,6 +6,7 @@
 #include "GameSrc/Component/HitboxComponent.h"
 #include "GameSrc/Component/CharacterColliderComponent.h"
 #include "GameSrc/Player/PlayerComponent.h"
+#include "GameSrc/Player/PlayerFlightComponent.h"
 #include "GameSrc/Player/Body/FirstPersonBodyComponent.h"
 #include "GameSrc/Player/Body/HoldComponent.h"
 #include "GameSrc/Player/PlayerHealthComponent.h"
@@ -37,14 +38,14 @@ namespace{
 	}
 }
 
-GameWorld::GameWorld( MeshCache* meshes, TownCache* town, const TownEdits* townEdits, DayCondition condition, const ItemGrid& startBag, ZombieSpawning spawning ) :
+GameWorld::GameWorld( MeshCache* meshes, TownCache* town, const TownLayout& townLayout, DayCondition condition, const ItemGrid& startBag, ZombieSpawning spawning ) :
 	mCondition( condition ),
 	mDay( dayConditionEffect( condition ) ),
 	mStartBag( startBag ),
 	mZombieSpawning( spawning ),
 	mPlayerFactory( meshes ),
 	mPropFactory( meshes ),
-	mTown( meshes, town, townEdits, &mPropFactory ),
+	mTown( meshes, town, townLayout, &mPropFactory ),
 	mBulletData( meshes->staticMesh( kBulletFile ) ), // mBullets が借りるので、ここで頼む
 	mBullets( mBulletData ),
 	mZombies( meshes, &mObjects, &mHitWorld, &mCollisionWorld, &mDay ), // mObjects は覚えるだけ（使うのは provideShared から）
@@ -76,10 +77,10 @@ void GameWorld::buildVisibility() {
 	mTown.buildVisibility( mHitWorld );
 }
 
-void GameWorld::placeActors( int escapeCarSpot ) {
+void GameWorld::placeActors( const PlayerStart& playerStart ) {
 	LOAD_SCOPE( "town", "GameWorld::placeActors" );
 	if ( mPlayerFactory.isReady() ) {
-		placePlayer( escapeCarSpot );
+		placePlayer( playerStart );
 	}
 	mZombies.setup( mTown.map() );
 }
@@ -88,10 +89,13 @@ void GameWorld::alertZombiesToNoise( const Vector3& position ) {
 	mZombies.hearing().hearNoise( position );
 }
 
-void GameWorld::placePlayer( int escapeCarSpot ) {
-	const TownPlacement& start = mTown.map().escapeCarSpots()[ escapeCarSpot ].playerStart;
-	mPlayer = mPlayerFactory.spawn( &mObjects, start.position(), start.yawDegree, mStartBag );
+void GameWorld::placePlayer( const PlayerStart& start ) {
+	mPlayer = mPlayerFactory.spawn( &mObjects, start.position, start.yawDegree, mStartBag );
 	mPlayerControl = mPlayer->getComponent< PlayerComponent >();
+	PlayerFlightComponent* flight = mPlayer->getComponent< PlayerFlightComponent >();	// 確認用の外せる部品（Release では付けない）
+	if ( flight && start.flying ) {
+		flight->toggle();
+	}
 }
 
 void GameWorld::setAnimationView( const Matrix44& projectionView, const Vector3& eye ) {

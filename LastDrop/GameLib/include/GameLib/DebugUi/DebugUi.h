@@ -12,7 +12,9 @@
 // 入力の受け渡し（FPS ならではの取り合い）
 //   ・閉じている間：ImGui はマウスもカーソルも触らない（カーソルロックはゲームのまま）
 //   ・開いている間：ふだんはゲームのまま遊べる（視点・射撃・カーソルロック）
-//                   Alt を押している間だけ、マウスをゲームに渡さずエディタで使う（撃たない・視点を回さない・カーソルは自由）
+//                   Alt を押すたびに、マウスの渡し先をゲームとエディタの間で切り替える
+//                   エディタに渡している間は、マウスをゲームに渡さない（撃たない・視点を回さない・カーソルは自由）
+//                   閉じたとき・窓が裏へ回ったときは、ゲームへ戻す
 //                   キーボードは ImGui に文字を打っている間だけ止める（歩きながら値を見られる・触れる）
 // F6 は ImGui から直接読む。文字を打っていてキーがゲームに届かない間も閉じられるように
 namespace GameLib{
@@ -28,6 +30,7 @@ bool handleWindowMessage( void* window, unsigned message, std::uintptr_t wParam,
 void beginFrame();					// 1 フレームの始め。Framework::preUpdate の、入力を読んだ直後に呼ぶ。ここから render までの間に ImGui で描ける
 void render();						// ImGui の絵を描く。Framework::postUpdate の、Present の前に呼ぶ（ポストプロセスはかからない）
 bool isOpen();						// エディタが開いているか（F6）
+bool isEditing();					// マウスをエディタに渡しているか（開いていて、Alt で切り替えた間）。エディタの窓が、今の渡し先を出すのに使う
 
 #else // ZF_EDITOR
 
@@ -37,6 +40,7 @@ inline bool handleWindowMessage( void*, unsigned, std::uintptr_t, std::intptr_t 
 inline void beginFrame(){}
 inline void render(){}
 inline bool isOpen(){ return false; }
+inline bool isEditing(){ return false; }
 
 #endif // ZF_EDITOR
 

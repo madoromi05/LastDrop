@@ -38,7 +38,7 @@ TownBakeChain::Step TownBakeChain::next( int loadedSpot, bool loadedIsCurrent ) 
 	if ( !mRunning ) {
 		return Step::Idle;
 	}
-	if ( mSpots.empty() ) {	// 全部書いた。始めの置き場所へ戻るだけなので、手直しと合うかは見ない
+	if ( mSpots.empty() ) {	// 全部書いた。始めの車の置き場所へ戻るだけなので、町の置き場所と合うかは見ない
 		if ( loadedSpot == mStartSpot ) {
 			mRunning = false;
 			return Step::Done;
@@ -56,7 +56,7 @@ TownBakeChain::Step TownBakeChain::next( int loadedSpot, bool loadedIsCurrent ) 
 		stop();
 		return Step::OutOfDate;
 	}
-	return requestReload( spot );	// 押したときの出撃が、手直しを変える前に読んだ物だった
+	return requestReload( spot );	// 押したときの出撃が、物を動かす前に読んだ物だった
 }
 
 int TownBakeChain::reloadSpot() const {

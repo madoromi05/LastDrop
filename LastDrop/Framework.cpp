@@ -32,8 +32,7 @@ const char* const kPackFile = "LastDrop.pak";	// exe と同じフォルダに置
 void exitIfPackMissing(){
 	std::ifstream pack( kPackFile, std::ifstream::binary );
 	if ( !pack.good() ){
-		MessageBoxW( nullptr, L"LastDrop.pak が見つかりません。LastDrop.exe と同じフォルダに置いてください。", L"LAST DROP", MB_OK | MB_ICONERROR );	// /utf-8 でコンパイルするので、日本語は W の方で渡す
-		std::exit( EXIT_FAILURE );
+		Framework::exitWithError( L"LastDrop.pak が見つかりません。LastDrop.exe と同じフォルダに置いてください。" );
 	}
 }
 #endif
@@ -293,6 +292,11 @@ void Framework::setFrameRate( int fr ){
 
 void Framework::drawDebugString( int c, int r, const char* s, unsigned col ){
 	gImpl->mDebugStringRenderer.add( c * 8, r * 16, s, col );
+}
+
+void Framework::exitWithError( const wchar_t* message ){
+	MessageBoxW( nullptr, message, L"LAST DROP", MB_OK | MB_ICONERROR | MB_TOPMOST );	// /utf-8 でコンパイルするので、日本語は W の方で渡す
+	std::_Exit( EXIT_FAILURE );	// 読み込みや音のスレッドが動いたままなので、後始末をせずに終える
 }
 
 void Framework::sleep( int ms ) const {

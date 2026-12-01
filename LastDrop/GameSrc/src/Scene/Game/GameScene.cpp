@@ -46,22 +46,28 @@ namespace{
 	const char* kExitsPrefix = "脱出の車：";
 	const char* kExitsSeparator = " / ";
 	const float kNoSearch = -1.f;        // HUD に「探している」の棒を出さない（RaidHud::draw。漁り/給油の本体は LootController）
+
+	PlayerStart standAt( const TownPlacement& at ) {	// 町の始めの位置に立って、キャラの向いている方（その日の車の方）を見る始め方
+		const float kLevelPitch = 0.f;
+		const bool kNotFlying = false;
+		return { at.position(), at.yawDegree, kLevelPitch, kNotFlying };
+	}
 }
 
 GameScene::GameScene( GameResources* resources, ZombieSpawning spawning ) :
 	mResources( resources ),
-	// 今回の条件（出撃のたびにランダム。F6 で固定していればそれ）と脱出の車の置き場所。F6 の Town タブが読み直しに決めた物があれば、それを使って消す
+	// 今回の条件（出撃のたびにランダム。F6 で固定していればそれ）・脱出の車の置き場所・自キャラの始め方。F6 の Town タブが読み直しに決めた物があれば、それを使って消す
 	mChoice( resources->raidRecord().takeRaidChoice( Framework::instance().time() ) ),
-	mWorld( &resources->meshes(), &resources->town(), &resources->townEdits(), mChoice.condition,	// 条件は世界が持つ（F6 で今の出撃のまま替えられる）
+	mWorld( &resources->meshes(), &resources->town(), resources->townLayout(), mChoice.condition,	// 条件は世界が持つ（F6 で今の出撃のまま替えられる）
 		RaidStart::startBag(), spawning ),												// 毎回同じ始めのカバン（拳銃と 9mm の弾）。自キャラの持ち物になる
 	mSceneRenderer( &mWorld, &resources->settings() ),								// 世界を画面へ写すディファードのパイプライン一式（mWorld を読むので、その後に並べる）
 	mSession( mWorld.town().map().escapeCarSpots(), Framework::instance().time(), mChoice.escapeCarSpot ),	// 脱出の車の置き場所は出撃のたびに変える（起動からの時間を種にする。ガソリンを入れる箱と同じ）。mChoice で決めてあればその置き場所
-	// キャラの向いている方（その日の車の方）を見始める
-	mControl( mWorld.town().map().escapeCarSpots()[ mSession.escapeCarSpot() ].playerStart.yawDegree, &resources->settings() ),
+	mPlayerStart( mChoice.playerStart.value_or( standAt( mWorld.town().map().escapeCarSpots()[ mSession.escapeCarSpot() ].playerStart ) ) ),	// mChoice で決めてあればそこ。無ければその日の車のそば
+	mControl( mPlayerStart.yawDegree, mPlayerStart.pitchDegree, &resources->settings() ),
 	mFeedback( &resources->audio(), &mWorld.town() ),								// 出来事を自キャラの視点・音・画面へ返す
 	mHud( &mWorld, &resources->uiRenderer() ),											// 遊び中の画面表示（棒・弾数・マーク）
-	// 出撃のロード段階（mSession が選んだ脱出の車の置き場所を使うので、その後に並べる）
-	mLoad( &mWorld, &resources->meshes(), mSession.escapeCarSpot(), &resources->uiRenderer() ),
+	// 出撃のロード段階（mSession が選んだ脱出の車の置き場所と mPlayerStart を使うので、その後に並べる）
+	mLoad( &mWorld, &resources->meshes(), mSession.escapeCarSpot(), mPlayerStart, &resources->uiRenderer() ),
 	mPauseMenu( &resources->uiRenderer(), &resources->settings(), &resources->audio(), [ this ]() { resume(); } ),
 	mModals( &resources->audio(), &mControl ),										// 音とカーソルを借りて、モーダルの開閉の共通遷移を受け持つ
 	mBag( &mWorld, &mControl, &mModals, &resources->uiRenderer() ),					// カバンの開閉と操作
@@ -124,7 +130,7 @@ void GameScene::beginFrame() {
 		mControl.lockCursor(); // 始めから視点を回せるようにロックしておく
 	}
 #ifdef ZF_EDITOR
-	mEditor.followTownEdits( &mWorld, mResources->townEdits() ); // F6 の Town タブの手直しを町の見た目へ写す（止めている・カバンを開いている間も）
+	mEditor.followTownLayout( &mWorld, mResources->townLayout() ); // F6 の Town タブの手直しを町の見た目へ写す（止めている・カバンを開いている間も）
 #endif
 	PROFILE_SCOPE( "Game.input" );
 	handleFrameInput();
@@ -221,6 +227,9 @@ void GameScene::draw() {
 	}
 	// 世界を画面へ写す（ディファードのパイプラインは SceneRenderer が持つ）
 	// 攻撃された瞬間の赤み・痛み・死んだ後の暗さは、この写すときに効く（PlayerDamageView から渡す）
+#ifdef ZF_EDITOR
+	mDebug.lookAtTown( mResources->townLayout(), camera ); // F6 の Object names。枠と名前が同じ物を指すよう、描く前に 1 回だけ求める
+#endif
 	const PlayerDamageView& damageView = mFeedback.damageView();
 	SceneRenderer::DamagePostEffect damage = { damageView.damageFlash(), damageView.pain(), damageView.fade() };
 	mSceneRenderer.render( camera, damage
@@ -262,10 +271,12 @@ void GameScene::drawUi( const FirstPersonCamera& camera ) {
 #ifdef ZF_EDITOR
 		// 積むだけ。すぐ下の HUD の描画（UiRenderer::draw）でまとめて描かれる
 		mDebug.addZombieHealth( mWorld, camera, &mResources->uiRenderer() );
+		mDebug.addSpawnerStatus( mWorld );
 		mDebug.addPlayerHealth( mWorld, &mResources->uiRenderer() );
 		mDebug.addLootContents( mWorld, camera, &mResources->uiRenderer() );
 		mDebug.addZombieStuckLabels( mWorld, camera, &mResources->uiRenderer() );
 		mDebug.addTownStatus( mWorld, camera );
+		mDebug.addObjectNames( camera, &mResources->uiRenderer() );
 #endif
 		mHud.draw( camera, mSession, mWorld.dayCondition(), mLoot.isSearching() ? mLoot.progress() : kNoSearch, mLoot.waitingKind() );	// 遊んでいる間の HUD（マーク・弾数・知らせと棒）。積むだけで、下の UiRenderer::draw がまとめて描く
 	}

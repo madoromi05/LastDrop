@@ -18,14 +18,13 @@
 using namespace GameLib;
 
 namespace{
-	const char* kRootName = "TownEdit";
-	const char* kMoveName = "Move";
-	const char* kDeleteName = "Delete";
-	const char* kAddName = "Add";
-	const char* kVersionName = "version";
-	const int kVersion = 1;
+	const char* const kRootName = "TownEdit";
+	const char* const kObjectName = "Object";
+	const char* const kVersionName = "version";
+	const int kVersion = 2;
 #ifdef ZF_EDITOR
-	const char* kTemporarySuffix = ".tmp";
+	const char* const kTemporarySuffix = ".tmp";
+	const char* const kLineEnd = "\r\n";
 #endif
 
 	bool findValue( PseudoXml::ConstElement element, const char* name, const char** out ) {	// 属性 name の値を探す。無ければ false
@@ -71,12 +70,6 @@ namespace{
 		return true;
 	}
 
-	bool readKey( PseudoXml::ConstElement element, TownEditKey* out, std::string* problem ) {
-		return readKind( element, &out->kind, problem ) &&
-			readNumber( element, "fromX", &out->fromX, problem ) &&
-			readNumber( element, "fromZ", &out->fromZ, problem );
-	}
-
 	bool readPlacement( PseudoXml::ConstElement element, TownPlacement* out, std::string* problem ) {
 		return readNumber( element, "x", &out->x, problem ) &&
 			readNumber( element, "y", &out->y, problem ) &&
@@ -84,32 +77,17 @@ namespace{
 			readNumber( element, "yaw", &out->yawDegree, problem );
 	}
 
-	bool readRow( PseudoXml::ConstElement row, TownEdits* edits, std::string* problem ) {	// 1 行を読んで edits へ足す。足せなければ false と、その理由を problem へ入れる
-		const char* name = row.name() ? row.name() : "";
-		if ( std::strcmp( name, kMoveName ) == 0 ) {
-			TownEditKey key;
-			TownPlacement to;
-			if ( !readKey( row, &key, problem ) || !readPlacement( row, &to, problem ) ) {
-				return false;
-			}
-			edits->move( key, to );
-		} else if ( std::strcmp( name, kDeleteName ) == 0 ) {
-			TownEditKey key;
-			if ( !readKey( row, &key, problem ) ) {
-				return false;
-			}
-			edits->remove( key );
-		} else if ( std::strcmp( name, kAddName ) == 0 ) {
-			TownEditKind kind;
-			TownPlacement at;
-			if ( !readKind( row, &kind, problem ) || !readPlacement( row, &at, problem ) ) {
-				return false;
-			}
-			edits->add( kind, at );
-		} else {
+	bool readRow( PseudoXml::ConstElement row, TownLayout* layout, std::string* problem ) {	// 1 行を読んで layout へ足す。足せなければ false と、その理由を problem へ入れる
+		if ( !row.name() || std::strcmp( row.name(), kObjectName ) != 0 ) {
 			*problem = "unknown element";
 			return false;
 		}
+		TownEditKind kind;
+		TownPlacement at;
+		if ( !readKind( row, &kind, problem ) || !readPlacement( row, &at, problem ) ) {
+			return false;
+		}
+		layout->add( kind, at );
 		return true;
 	}
 
@@ -128,20 +106,26 @@ namespace{
 		return buffer;
 	}
 
-	const int kKeyAttributes = 3;
-	const int kPlacementAttributes = 4;
-
-	void setKey( PseudoXml::Element row, const TownEditKey& key, int firstAttribute ) {	// row の firstAttribute から kind・fromX・fromZ の 3 つを書く
-		row.attribute( firstAttribute ).set( "kind", townEditKindName( key.kind ) );
-		row.attribute( firstAttribute + 1 ).set( "fromX", numberText( key.fromX ).c_str() );
-		row.attribute( firstAttribute + 2 ).set( "fromZ", numberText( key.fromZ ).c_str() );
+	std::string attributeText( const char* name, const std::string& value ) {	// 例は  x="1.5"（前に空白 1 つ）
+		return std::string( " " ) + name + "=\"" + value + "\"";
 	}
 
-	void setPlacement( PseudoXml::Element row, const TownPlacement& p, int firstAttribute ) {	// row の firstAttribute から x・y・z・yaw の 4 つを書く
-		row.attribute( firstAttribute ).set( "x", numberText( p.x ).c_str() );
-		row.attribute( firstAttribute + 1 ).set( "y", numberText( p.y ).c_str() );
-		row.attribute( firstAttribute + 2 ).set( "z", numberText( p.z ).c_str() );
-		row.attribute( firstAttribute + 3 ).set( "yaw", numberText( p.yawDegree ).c_str() );
+	std::string rowText( const TownLayout::Object& object ) {
+		return std::string( "\t<" ) + kObjectName +
+			attributeText( "kind", townEditKindName( object.kind ) ) +
+			attributeText( "x", numberText( object.at.x ) ) +
+			attributeText( "y", numberText( object.at.y ) ) +
+			attributeText( "z", numberText( object.at.z ) ) +
+			attributeText( "yaw", numberText( object.at.yawDegree ) ) + "/>" + kLineEnd;
+	}
+
+	// PseudoXml は属性が 5 個あると 1 つずつ改行するので、1 行に 1 つの物を書くために自分で文字にする
+	std::string fileText( const TownLayout& layout ) {
+		std::string text = std::string( "<" ) + kRootName + attributeText( kVersionName, std::to_string( kVersion ) ) + ">" + kLineEnd;
+		for ( const TownLayout::Object& object : layout.objects() ) {
+			text += rowText( object );
+		}
+		return text + "</" + kRootName + ">" + kLineEnd;
 	}
 
 	bool writeText( const std::string& path, const std::string& text, std::string* error ) {	// path へ text をそのまま書く。開けない・書けなければ false と、その理由を error へ入れる
@@ -164,9 +148,10 @@ namespace TownEditFile{
 
 const char* const kPath = "Resource/Map/TownEdit.xml";
 
-bool load( const char* path, TownEdits* out, std::vector< std::string >* warnings ) {
+bool load( const char* path, TownLayout* out, std::vector< std::string >* warnings ) {
 	out->clear();
-	if ( !FileIO::Manager().exists( path ) ) {	// FileIO は無いファイルを読もうとすると止まるので、先にあるかを見る。無いのは普通（手直し無し）
+	if ( !FileIO::Manager().exists( path ) ) {	// FileIO は無いファイルを読もうとすると止まるので、先にあるかを見る
+		warnings->push_back( std::string( "Not found: " ) + path );
 		return false;
 	}
 	std::vector< char > data;
@@ -178,18 +163,18 @@ bool load( const char* path, TownEdits* out, std::vector< std::string >* warning
 	PseudoXml::ConstElement root = doc.root();	// 書いた要素はルートの子になる（ルートそのものは名前を持たない入れ物）
 	bool found = false;
 	for ( int r = 0; r < root.childNumber(); ++r ) {
-		PseudoXml::ConstElement edit = root.child( r );
-		if ( !edit.name() || std::strcmp( edit.name(), kRootName ) != 0 ) {
+		PseudoXml::ConstElement town = root.child( r );
+		if ( !town.name() || std::strcmp( town.name(), kRootName ) != 0 ) {
 			continue;
 		}
 		found = true;
 		const char* versionText = nullptr;
-		const int version = findValue( edit, kVersionName, &versionText ) ? std::atoi( versionText ) : 0;
+		const int version = findValue( town, kVersionName, &versionText ) ? std::atoi( versionText ) : 0;
 		if ( version != kVersion ) {
 			warnings->push_back( "Version " + std::to_string( version ) + " (expected " + std::to_string( kVersion ) + ")" );
 		}
-		for ( int e = 0; e < edit.childNumber(); ++e ) {
-			PseudoXml::ConstElement row = edit.child( e );
+		for ( int e = 0; e < town.childNumber(); ++e ) {
+			PseudoXml::ConstElement row = town.child( e );
 			std::string problem;
 			if ( !readRow( row, out, &problem ) ) {
 				warnings->push_back( std::string( "<" ) + ( row.name() ? row.name() : "" ) + "> row " + std::to_string( e + 1 ) + " skipped: " + problem );
@@ -204,47 +189,14 @@ bool load( const char* path, TownEdits* out, std::vector< std::string >* warning
 }
 
 #ifdef ZF_EDITOR
-bool save( const char* path, const TownEdits& edits, std::string* error ) {
-	PseudoXml::Document doc = PseudoXml::Document::create();
-	PseudoXml::Element root = doc.root();
-	root.setChildNumber( 1 );
-	PseudoXml::Element edit = root.child( 0 );
-	edit.setName( kRootName );
-	edit.setAttributeNumber( 1 );
-	edit.attribute( 0 ).set( kVersionName, kVersion );
-
-	edit.setChildNumber( static_cast< int >( edits.moves().size() + edits.removals().size() + edits.additions().size() ) );
-	int next = 0;
-	for ( const TownEdits::Move& move : edits.moves() ) {
-		PseudoXml::Element row = edit.child( next++ );
-		row.setName( kMoveName );
-		row.setAttributeNumber( kKeyAttributes + kPlacementAttributes );
-		setKey( row, move.key, 0 );
-		setPlacement( row, move.to, kKeyAttributes );
-	}
-	for ( const TownEditKey& key : edits.removals() ) {
-		PseudoXml::Element row = edit.child( next++ );
-		row.setName( kDeleteName );
-		row.setAttributeNumber( kKeyAttributes );
-		setKey( row, key, 0 );
-	}
-	for ( const TownEdits::Addition& addition : edits.additions() ) {
-		PseudoXml::Element row = edit.child( next++ );
-		row.setName( kAddName );
-		row.setAttributeNumber( 1 + kPlacementAttributes );
-		row.attribute( 0 ).set( "kind", townEditKindName( addition.kind ) );
-		setPlacement( row, addition.at, 1 );
-	}
-	std::string text;
-	doc.convertToString( &text );
-
+bool save( const char* path, const TownLayout& layout, std::string* error ) {
 	std::error_code code;
 	std::filesystem::path target( path );
 	if ( target.has_parent_path() ) {
 		std::filesystem::create_directories( target.parent_path(), code );
 	}
 	const std::string temporary = std::string( path ) + kTemporarySuffix;
-	if ( writeText( temporary, text, error ) ) {
+	if ( writeText( temporary, fileText( layout ), error ) ) {
 		std::filesystem::rename( temporary, target, code );	// MSVC の rename は、置き換え先があっても上書きする
 		if ( !code ) {
 			return true;

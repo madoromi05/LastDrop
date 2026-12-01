@@ -30,6 +30,7 @@
 #include "GameSrc/Weapon/WeaponCatalog.h"
 #include "GameSrc/Math/ScalarMath.h"
 
+#include "GameLib/DebugUi/DebugUi.h"
 #include "GameLib/Graphics/Manager.h"
 #include "GameLib/Profiling/Profiler.h"
 #include "Framework.h"
@@ -56,14 +57,15 @@ namespace{
 
 	bool gPlayerInvincible = false; // GameScene から受け取った、自キャラが無敵か
 	const FirstPersonCamera* gFlightCamera = nullptr; // GameScene から受け取った、飛んでいる自キャラの視点（飛んでいなければ nullptr）
+	std::optional< PlayerStart > gPlayerNow; // GameScene から受け取った、今の自キャラの居場所（居なければ無し）
 	Inventory* gInventory = nullptr; // GameScene から受け取った、自キャラのカバン（無ければ nullptr）
 	RaidSession* gRaid = nullptr;    // GameScene から受け取った、1 回の出撃（無ければ nullptr）
 	RaidRecord* gRaidRecord = nullptr; // SceneManager::start から受け取った、出撃の間で受け渡す物（起動の後はどのシーンでもある）
 	InteractionSystem* gInteraction = nullptr; // GameScene から受け取った、漁れる場所を探す係（無ければ nullptr）
 	GameWorld* gWorld = nullptr;     // GameScene から受け取った、今の出撃の世界（今日の条件を切り替える。無ければ nullptr）
 	TownCache* gTownCache = nullptr; // SceneManager::start から受け取った、Town タブの Bake が床と表を書き出す所（起動の後はどのシーンでもある）
-	TownEdits* gTownEdits = nullptr; // SceneManager::start から受け取った、町の手直し（起動の後はどのシーンでもある）
-	TownEditFileState* gTownEditFile = nullptr; // SceneManager::start から受け取った、手直しと TownEdit.xml の間の様子（同じ）
+	TownLayout* gTownLayout = nullptr; // SceneManager::start から受け取った、町に置く物の置き場所（起動の後はどのシーンでもある）
+	TownEditFileState* gTownEditFile = nullptr; // SceneManager::start から受け取った、置き場所と TownEdit.xml の間の様子（同じ）
 	const char* const kRandomConditionName = "random"; // 日の条件の一覧の、固定しない（次の出撃から毎回ランダム）の行
 
 	// F6 で出し入れする物（銃とその弾を並べて置く）
@@ -310,19 +312,31 @@ namespace{
 		ImGui::SeparatorText( "Show" );
 		ImGui::Checkbox( "Collision", &switches.showCollision );
 		ImGui::SameLine();
-		ImGui::TextDisabled( "(+ ray from screen center)" );
+		ImGui::TextDisabled( "(buildings, props, + ray from screen center)" );
+		ImGui::Checkbox( "Zombie hitboxes", &switches.showZombieHitboxes );
+		ImGui::SameLine();
+		ImGui::TextDisabled( "(orange, + ray from screen center)" );
+		ImGui::Checkbox( "Move boxes", &switches.showMoveBoxes );
+		ImGui::SameLine();
+		ImGui::TextDisabled( "(green 2D rectangles at the feet)" );
 		ImGui::Checkbox( "Pickups", &switches.showPickups );
 		ImGui::SameLine();
 		ImGui::TextDisabled( "(boxes through walls)" );
+		ImGui::Checkbox( "Zombie health", &switches.showZombieHealth );
+		ImGui::SameLine();
+		ImGui::TextDisabled( "(bars over heads, your health)" );
 		ImGui::Checkbox( "Zombie info", &switches.showZombieInfo );
 		ImGui::SameLine();
-		ImGui::TextDisabled( "(health, paths, spawner, stuck marks)" );
+		ImGui::TextDisabled( "(paths, spawner, stuck marks)" );
 		ImGui::Checkbox( "NavMesh", &switches.showNavMesh );
 		ImGui::SameLine();
 		ImGui::TextDisabled( "(floor zombies can walk on)" );
 		ImGui::Checkbox( "Town info", &switches.showTownInfo );
 		ImGui::SameLine();
 		ImGui::TextDisabled( "(lights, PVS, loot)" );
+		ImGui::Checkbox( "Object names", &switches.showObjectNames );
+		ImGui::SameLine();
+		ImGui::TextDisabled( "(town objects near the screen center: frame, kind, #number)" );
 		ImGui::Checkbox( "Perf numbers", &GameLib::Profiling::overlayVisible() );
 		ImGui::SameLine();
 		ImGui::TextDisabled( "(top right, while F6 is closed)" );
@@ -543,9 +557,10 @@ namespace{
 
 	TownEditPanel::Context townContext() {	// Town タブが読む・触る物。町・車の置き場所・日の条件・Bake の材料は、出撃の世界があるときだけ入れる
 		TownEditPanel::Context context = {};
-		context.edits = gTownEdits;
+		context.layout = gTownLayout;
 		context.file = gTownEditFile;
 		context.record = gRaidRecord;
+		context.playerNow = gPlayerNow;
 		context.flightCamera = gFlightCamera;
 		context.cache = gTownCache;
 		if ( gWorld && gRaid ) {
@@ -573,7 +588,12 @@ void draw() {
 	const ImGuiWindowFlags kFlags = ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize |
 		ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings;
 	if ( ImGui::Begin( "Editor (F6)", nullptr, kFlags ) ) {
-		ImGui::TextDisabled( "Hold Alt to use the mouse here." );	// 開いたままでも遊べるので、窓を触る方法を一番上に出す（GameLib/DebugUi の入力の受け渡し）
+		// 開いたままでも遊べるので、マウスの今の渡し先と切り替え方を一番上に出す（GameLib/DebugUi の入力の受け渡し）
+		if ( GameLib::DebugUi::isEditing() ) {
+			ImGui::TextUnformatted( "Mouse: editor  (Alt: back to the game)" );	// エディタに渡している間は、ふつうの字で目立たせる
+		} else {
+			ImGui::TextDisabled( "Mouse: game  (Alt: use the mouse here)" );
+		}
 		drawActiveCheats();											// どのタブを見ていても見えるよう、タブの外に置く
 		// タブで欄を切り替える。並びは使う回数の多い順（確認用の切り替え → 時間 → 絵 → 計測 → 調整値 → 世界の中身 → 町の手直し → パッド）
 		// 窓は毎回同じ名前で作るので、ImGui が選んでいるタブを覚えている（imgui.ini は書かないので、起動し直すと Debug に戻る）
@@ -627,6 +647,10 @@ void setFlightCamera( const FirstPersonCamera* camera ) {
 	gFlightCamera = camera;
 }
 
+void setPlayerNow( const std::optional< PlayerStart >& playerNow ) {
+	gPlayerNow = playerNow;
+}
+
 void setInventory( Inventory* inventory ) {
 	gInventory = inventory;
 }
@@ -651,8 +675,8 @@ void setTownCache( TownCache* cache ) {
 	gTownCache = cache;
 }
 
-void setTownEdits( TownEdits* edits, TownEditFileState* file ) {
-	gTownEdits = edits;
+void setTownLayout( TownLayout* layout, TownEditFileState* file ) {
+	gTownLayout = layout;
 	gTownEditFile = file;
 }
 
@@ -669,6 +693,9 @@ void setPlayerInvincible( bool ) {
 }
 
 void setFlightCamera( const FirstPersonCamera* ) {
+}
+
+void setPlayerNow( const std::optional< PlayerStart >& ) {
 }
 
 void setInventory( Inventory* ) {
@@ -689,7 +716,7 @@ void setWorld( GameWorld* ) {
 void setTownCache( TownCache* ) {
 }
 
-void setTownEdits( TownEdits*, TownEditFileState* ) {
+void setTownLayout( TownLayout*, TownEditFileState* ) {
 }
 
 } //namespace EditorWindow
