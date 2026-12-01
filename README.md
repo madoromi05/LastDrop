@@ -26,9 +26,6 @@
 - Windows 10 / 11（64 bit）
 - DirectX11 が動く GPU
 
-### ソースコードについて
-このリポジトリライセンスにより、素材（モデル・画像・音）は入っていません
-
 ## ライセンス表記
 
 ### ライブラリ
@@ -47,5 +44,3 @@
 - "Post Apocalyptic UAZ" by BLND-studio, CGTrader Royalty Free License
 - "Metal Jerrycan" by Sean Buckley・"Fire Hydrant" by Gonçalo Felício：[Poly Haven](https://polyhaven.com/)（CC0）
 - キャラクターとアニメーション：[Adobe Mixamo](https://www.mixamo.com/)
-- 銃声・リロード・命中の効果音：Adobe Audition の効果音素材集ほか（一覧は [`Resource/Sound/SoundReadme.md`](LastDrop/Resource/Sound/SoundReadme.md)）
-- 足音・環境音などの効果音と、弾痕・血・砂ぼこり・マズルフラッシュの絵：自作
