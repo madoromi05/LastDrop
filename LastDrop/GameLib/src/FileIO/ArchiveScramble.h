@@ -9,7 +9,8 @@ namespace FileIO{
 // 同じ鍵を .pak を作る tools/release/make_pak.ps1 も持つ（ゲームの外のスクリプトなので 2 か所）。片方を変えたら両方を変える
 namespace ArchiveScramble{
 	const unsigned char kKey[] = {
-//ここに本来ならpakのカギが入る
+	//ここに本来ならpakのカギが入る今はダミーだけです
+	0x00
 	};
 	const int kKeySize = sizeof( kKey );
 
