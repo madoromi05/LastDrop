@@ -3,7 +3,7 @@
 夜の町でガソリンを探し、ゾンビから逃げ切って車で脱出する一人称のゾンビシューターです。
 
 
-### ビルドと起動
+### 起動方法
 
 1. [Releases](https://github.com/madoromi05/LastDrop/releases) から、 `LastDrop.zip` をダウンロードします。
 2. zip を展開します
